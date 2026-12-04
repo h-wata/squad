@@ -54,8 +54,8 @@ def test_groups_by_suite_and_config_and_uses_last_measurement(tmp_path: Path) ->
     lines = bench_report.render(bench_report.load_bench_records(metrics), None)
 
     assert lines[2:] == [
-        '| s | qwen | 1 | 0/1 | - | 100 | - | - | 60 | - | - |',
-        '| s | sonnet | 2 | 2/2 | - | 400 | - | - | 60 | - | - |',
+        '| s | qwen | 1 | 0/1 | - | 100 | - | - | 60 | - | - | - | - |',
+        '| s | sonnet | 2 | 2/2 | - | 400 | - | - | 60 | - | - | - | 300〜500 |',
     ]
 
 
@@ -77,14 +77,14 @@ def test_duplicate_work_counts_tasks_with_two_or_more_reports(tmp_path: Path) ->
 
     assert bench_report.main(['--metrics', str(metrics), '--graph-db', str(db)]) == 0
     records = bench_report.load_bench_records(metrics)
-    assert bench_report.render(records, bench_report.result_counts(db, records))[2].endswith('| 1/2 |')
+    assert bench_report.render(records, bench_report.result_counts(db, records))[2].split(' | ')[10] == '1/2'
 
 
 def test_missing_graph_db_shows_dash_and_no_bench_records_fails(tmp_path: Path, capsys: pytest.CaptureFixture) -> None:
     metrics = _write_jsonl(tmp_path / 'm.jsonl', [_rec('A1', 'sonnet', 1)])
     assert bench_report.main(['--metrics', str(metrics), '--graph-db', str(tmp_path / 'none.db')]) == 0
     out = capsys.readouterr()
-    assert out.out.strip().splitlines()[2].endswith('| - |')
+    assert out.out.strip().splitlines()[2].split(' | ')[10] == '-'
     assert 'squad graph sync' in out.err
 
     empty = _write_jsonl(tmp_path / 'e.jsonl', [{'task_id': 'OLD', 'project': 'pj'}])
@@ -120,3 +120,24 @@ def test_deny_pattern_matches_column_is_rendered() -> None:
     cols = [c.strip() for c in header.strip('|').split('|')]
     assert 'deny_pattern_matches' in cols
     assert row.strip('|').split('|')[cols.index('deny_pattern_matches')].strip() == '3'
+
+
+def _spread_cells(records: list[dict]) -> list[str]:
+    header, _, row = bench_report.render(records, None)[:3]
+    cols = [c.strip() for c in header.strip('|').split('|')]
+    cells = [c.strip() for c in row.strip('|').split('|')]
+    return [cells[cols.index(h)] for h in bench_report.SPREAD_HEADERS]
+
+
+def test_spread_columns_show_min_to_max_and_skip_unknown() -> None:
+    records = [
+        _rec('S1', 'c', 1, wall_clock_sec=50.0, input_tokens=10, output_tokens=100),
+        _rec('S2', 'c', 2, wall_clock_sec=90.0, input_tokens=20, output_tokens=300),
+        _rec('S3', 'c', 3, wall_clock_sec=None, output_tokens=None),  # unknown: どちらの幅にも入らない
+        _rec('S4', 'c', 4, wall_clock_sec=70.0, input_tokens=5, output_tokens=200),
+    ]
+    assert _spread_cells(records) == ['50〜90', '110〜320']
+
+
+def test_spread_columns_are_dash_for_single_trial() -> None:
+    assert _spread_cells([_rec('S1', 'c', 1)]) == ['-', '-']

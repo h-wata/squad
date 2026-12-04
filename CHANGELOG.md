@@ -4,6 +4,10 @@
 
 ### Added
 
+- `scripts/bench_report.py` に wall_clock_sec と token 合計の「最小〜最大」列を追加し、docs/benchmark.md に
+  実行確認の手順と「差がばらつきより小さければ差なし」の判定ルールを書いた (Refs #130)。
+  pstack (MIT) の explain-the-number / benchmark-checklist を参考に書き直したもので、出典はコミット
+  46aeee2de99972fe3ca6b977f9804c648e40d2e3。
 - `scripts/eval_trajectory.py --backfill`: 未評価の最終 report (completed / blocked) だけを `metrics/task_evals.jsonl` に
   追記するバッチ評価 (Refs #130)。`report_id` で重複排除する。transcript が見つからない report は行を書かず stderr に
   出し、それ以外の失敗は error 行で残して次回やり直す (`bench_report.py` は error 行を集計から除く)。transcript が

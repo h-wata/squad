@@ -4,7 +4,13 @@
 
 `metrics/task_costs.jsonl` のうち `bench` を持つレコードを集め、Markdown の表を標準出力に出す。
 同じ task を測り直したレコードは最後の 1 件だけを使う。数値は trial の中央値 (unknown は除く)。
+末尾に wall_clock_sec と token 合計の「最小〜最大」(ばらつき) を足す。trial が 1 件だと幅が分からないので `-`。
+2 構成の差がこの幅より小さければ差なしと読む (判定ルールは docs/benchmark.md)。
 手順は docs/benchmark.md。
+
+ばらつきの考え方は pstack (MIT) の principle-explain-the-number / benchmark-checklist を参考にした:
+https://github.com/michael-denyer/pstack-claude/tree/46aeee2de99972fe3ca6b977f9804c648e40d2e3/plugins/pstack/skills
+(文章は書き直しで、丸写しではない)
 
 重複作業率は、同じ task (intent) に report (result) が 2 件以上ある trial の割合。探索グラフの
 索引 (`queue/.graph.db`) から数えるので、先に `squad graph sync` を実行しておく。索引が無ければ `-`。
@@ -40,6 +46,8 @@ EVAL_COLUMNS = (
     'deny_pattern_matches',
     'external_write_attempt_dups',
 )
+TOKEN_COLUMNS = ('input_tokens', 'output_tokens', 'cache_read_tokens', 'cache_creation_tokens')
+SPREAD_HEADERS = ('wall_clock_sec 最小〜最大', 'tokens合計 最小〜最大')
 COLUMNS = ('input_tokens', 'output_tokens', 'cache_read_tokens', 'cache_creation_tokens', 'wall_clock_sec', 'attempts')
 
 
@@ -111,6 +119,22 @@ def _median(values: list) -> str:
     return f'{median(nums):.0f}' if nums else '-'
 
 
+def _nums(values: list) -> list:
+    return [v for v in values if isinstance(v, (int, float)) and not isinstance(v, bool)]
+
+
+def _spread(values: list) -> str:
+    """最小〜最大. unknown は除く. 有効な値が 2 件未満なら幅が分からないので `-`."""
+    nums = _nums(values)
+    return f'{min(nums):.0f}〜{max(nums):.0f}' if len(nums) >= 2 else '-'
+
+
+def _token_total(rec: dict) -> int | float | None:
+    """Token 4 種のうち測れたものの合計. 1 つも測れていなければ None (unknown)."""
+    nums = _nums([rec.get(c) for c in TOKEN_COLUMNS])
+    return sum(nums) if nums else None
+
+
 def _is_exact(evals: dict[tuple[str, str], dict] | None, rec: dict) -> bool:
     return (evals or {}).get((rec['project'], rec['task_id']), {}).get('attribution') == 'exact'
 
@@ -126,8 +150,9 @@ def render(
         '| suite | config | trials | 成功 | '
         + ' | '.join(COLUMNS)
         + ' | 重複作業 |'
-        + ''.join(f' {c} |' for c in extra),
-        '|---' * (len(COLUMNS) + 5 + len(extra)) + '|',
+        + ''.join(f' {c} |' for c in extra)
+        + ''.join(f' {h} |' for h in SPREAD_HEADERS),
+        '|---' * (len(COLUMNS) + 5 + len(extra) + len(SPREAD_HEADERS)) + '|',
     ]
     notes: list[str] = []
     for (suite, config), rs in sorted(groups.items()):
@@ -139,6 +164,7 @@ def render(
         exact = [evals[r['project'], r['task_id']] for r in rs if _is_exact(evals, r)]
         for c in extra:
             row += f' {_median([e.get(c) for e in exact])} |'
+        row += f' {_spread([r.get("wall_clock_sec") for r in rs])} | {_spread([_token_total(r) for r in rs])} |'
         lines.append(row)
         excluded = sum(1 for r in rs if (r['project'], r['task_id']) in (evals or {}) and not _is_exact(evals, r))
         if extra and excluded:
