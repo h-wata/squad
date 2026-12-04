@@ -89,8 +89,13 @@ def is_review_report(path: Path, doc: object) -> bool:
 
 def _is_shallow(path: str) -> bool:
     """'/' と $HOME は許可 workspace として広すぎる (配下の全パスを許可してしまう)."""
-    p = os.path.normpath(path)
-    return p == '/' or p == os.path.normpath(os.path.expanduser('~'))
+
+    def fold(x: str) -> str:
+        # POSIX の normpath は先頭の '//' を保つので、先頭の連続 '/' を 1 つに畳む
+        return re.sub(r'^/+', '/', os.path.normpath(x))
+
+    p = fold(path)
+    return p == '/' or p == fold(os.path.expanduser('~'))
 
 
 def report_worktrees(queue_dir: Path, project: str, task_id: str) -> list[str]:
