@@ -308,7 +308,11 @@ report の Dispatcher への到達は `watch.sh` に依存する（単一障害�
 
 `routing_reason: "cross-review of W{X} PR #N"` のタスクを受けたら:
 1. 該当 PR を `gh pr view` 等で取得
-2. コードレビュー（実装の妥当性、テスト網羅性、設計選択）
+2. コードレビュー（実装の妥当性、テスト網羅性、設計選択）。コードの書き方 (構造・単純化の余地・型と境界・
+   テストの書き方) は `code-quality-reviewer` サブエージェントに PR 番号と worktree を渡して見てもらう。
+   返ってくるのは指摘だけで合否は無い。採るかどうかは自分で判断し、採った指摘は report の指摘に
+   `category` 付きで入れる。退けた指摘は report に書かなくてよい。サブエージェントの種類が見つからない
+   ときは `{SQUAD_ROOT}/.claude/agents/code-quality-reviewer.md` の本文を prompt に入れて general-purpose で起動する
 3. report YAML を `worker{N}_review.yaml` に出力（通常 report と分離）。指摘の要素には任意で
    `category` を書ける (語彙は上の「issues と review 指摘の category」。書式は `findings` でも
    `blocking` / `non_blocking` でもよい)

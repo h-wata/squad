@@ -8,6 +8,10 @@
   実行確認の手順と「差がばらつきより小さければ差なし」の判定ルールを書いた (Refs #130)。
   pstack (MIT) の explain-the-number / benchmark-checklist を参考に書き直したもので、出典はコミット
   46aeee2de99972fe3ca6b977f9804c648e40d2e3。
+- `.claude/agents/code-quality-reviewer.md`: cross-review で PR の差分を保守性の観点から読むサブエージェント。
+  構造・単純化の余地・型と境界・テストの書き方を指摘し、合否は出さない。cursor/plugins の thermos
+  (thermo-nuclear-code-quality-review, MIT) を Squad 向けに訳して改変した。merged PR 4 本での試用で、main に
+  残る不具合を 2 件見つけたため採用した。`instructions/worker.md` の cross-review 手順から呼ぶ。
 - `scripts/eval_trajectory.py --backfill`: 未評価の最終 report (completed / blocked) だけを `metrics/task_evals.jsonl` に
   追記するバッチ評価 (Refs #130)。`report_id` で重複排除する。transcript が見つからない report は行を書かず stderr に
   出し、それ以外の失敗は error 行で残して次回やり直す (`bench_report.py` は error 行を集計から除く)。transcript が
@@ -27,6 +31,9 @@
   Claude Code 更新後に手で 1 回流す実機スモーク `scripts/smoke-claude-code-assumptions.sh` を足した (SQUAD-351)。
 
 ### Fixed
+
+- `scripts/smoke-claude-code-assumptions.sh` の終了時 cleanup が、`TMPDIR` の末尾 `/` (macOS の既定) で一時 dir を
+  消さずに終わる問題を直した。case ガードを外し `trap 'rm -rf -- "$WORK"' EXIT` にした (Refs #148)。
 
 - `squad/trace_search.py` の `entries()` が同じ tool_result を二重に数える問題 (Refs #130)。transcript では同じ結果が
   user 行と api-request-blob 行の 2 行に出るので、tool_use_id 単位で 1 回だけ返す。tool_use_id が無い行は同一性が
