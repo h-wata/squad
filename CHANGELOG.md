@@ -24,6 +24,9 @@
 
 ### Fixed
 
+- `scripts/smoke-claude-code-assumptions.sh` の終了時 cleanup が、`TMPDIR` の末尾 `/` (macOS の既定) で一時 dir を
+  消さずに終わる問題を直した。case ガードを外し `trap 'rm -rf -- "$WORK"' EXIT` にした (Refs #148)。
+
 - `squad/trace_search.py` の `entries()` が同じ tool_result を二重に数える問題 (Refs #130)。transcript では同じ結果が
   user 行と api-request-blob 行の 2 行に出るので、tool_use_id 単位で 1 回だけ返す。tool_use_id が無い行は同一性が
   分からないので従来どおり落とさない。SQUAD-318 の `tool_calls` 43 → 24、`external_write_attempt_dups` 2 → 0 になる。
