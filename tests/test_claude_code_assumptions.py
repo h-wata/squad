@@ -149,7 +149,8 @@ def test_launch_gives_every_claude_window_its_config_dir_and_hides_token(tmp_pat
         assert 'oauth-secret-351' not in sent[window], window
 
 
-def test_smoke_script_removes_its_temp_dir_and_hides_token_under_xtrace(tmp_path: Path) -> None:
+@pytest.mark.parametrize('tmpdir_suffix', ['', '/'], ids=['plain', 'trailing-slash'])
+def test_smoke_script_removes_its_temp_dir_and_hides_token_under_xtrace(tmp_path: Path, tmpdir_suffix: str) -> None:
     """スモークは終了時に mktemp -d の dir を消し、bash -x でもトークンの値を出さない (SQUAD-353 NB1)."""
     dummy = 'dummy-token-DO-NOT-LEAK-12345'
     bin_dir = tmp_path / 'bin'
@@ -165,7 +166,7 @@ def test_smoke_script_removes_its_temp_dir_and_hides_token_under_xtrace(tmp_path
         **os.environ,
         'PATH': f'{bin_dir}:{os.environ["PATH"]}',
         'SQUAD_CLAUDE_TOKEN_FILE': str(token),
-        'TMPDIR': str(tmp_root),
+        'TMPDIR': str(tmp_root) + tmpdir_suffix,  # macOS 既定の末尾 / 付きでも消えること (#148)
     }
 
     proc = subprocess.run(
