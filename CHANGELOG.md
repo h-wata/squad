@@ -4,6 +4,10 @@
 
 ### Added
 
+- Dispatcher の inbox に「チェック化の候補」を強い強制手段（構造→型→名指し lint / CI→テスト→文書）へ
+  変換し、過去の実失敗で red を証明する手順を追加した。`task-yaml-author` には対応表と
+  `acceptance_criteria` / `verify` への red / green 証拠の記載を求める。`[SWEEP]` の深い監査では、
+  指摘だけを返す `thermo-nuclear-review` agent を使う (pstack-claude@46aeee2, Refs #136)。
 - `.claude/agents/code-quality-reviewer.md`: cross-review で PR の差分を保守性の観点から読むサブエージェント。
   構造・単純化の余地・型と境界・テストの書き方を指摘し、合否は出さない。cursor/plugins の thermos
   (thermo-nuclear-code-quality-review, MIT) を Squad 向けに訳して改変した。merged PR 4 本での試用で、main に

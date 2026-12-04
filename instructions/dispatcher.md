@@ -156,17 +156,32 @@ watcher (`watch.sh`) が低頻度 (既定 15 分) で GitHub Issues / 失敗 CI 
 5. 起票した inbox 項目は `- [x]` に更新し task_id を併記。
 6. 大きい / 破壊的 / 判断に迷う項目は起票せず `要人間判断` でユーザーに上げる。
 
+### 「チェック化の候補」を起票するとき
+
+category 集計が積んだ「チェック化の候補」は、同じ失敗を次の変更で防げる**強制手段**へ
+変換するための実装タスクとして扱う。規則、対応表の列名、過去の失敗の証拠を辿る手順は
+`.claude/agents/task-yaml-author.md` の「チェック化の候補」タスクの作り方に一本化する。
+Dispatcher は inbox の候補行と、その行から辿れる task / PR / report の根拠を task-yaml-author
+に渡す。
+
 ### `[SWEEP] 新規タスクなし` を受けたら
 
 発見すべき新規がない時間帯。idle を遊ばせず**一通りのレビュー・監査**を回す:
 
 - 空き worker が**いれば**、既存コード / open PR / backlog のうち**まだ見ていない領域を1つ**選び、
   レビュー or 軽い監査タスクを1件だけ割り当てる（毎回ローテーションして全体を一通り見る）。
+  セキュリティと正しさを深く監査する場合、Dispatcher 自身は `thermo-nuclear-review` を起動せず、
+  監査 task を worker に起票する。worker が task YAML の手順に従って同 agent を
+  general-purpose サブエージェントとして起動し、その指摘だけを収集する。
 - 空き worker が**いなければ何もしない**（稼働中タスクを優先）。
 - sweep で見つけた問題は通常の発見と同様 inbox/タスク化する。
 
 **重要**: ループが回っても **merge gate は人間が維持**（自動 merge しない）。自分が起票した
 ものは必ずレビューに乗せ、Comprehension Debt（理解しないまま積み上がる差分）を溜めない。
+
+出典（要約・再構成）: pstack-claude `thermo-nuclear-review` skill,
+https://raw.githubusercontent.com/michael-denyer/pstack-claude/46aeee2de99972fe3ca6b977f9804c648e40d2e3/plugins/pstack/skills/thermo-nuclear-review/SKILL.md
+(commit `46aeee2de99972fe3ca6b977f9804c648e40d2e3`)
 
 ## タスクYAML フォーマット
 
@@ -564,6 +579,7 @@ Dispatcher はイベント要約（task_id / worker / 状態変化 / 成果物 /
 立ててよいサブエージェントは `task-yaml-author` と `dashboard-updater` の 2 つだけ。
 自分の判断を再確認するため / 下調べのために追加のサブエージェントを立てない。
 調査が必要なら worker タスクとして起票する（それが Dispatcher の仕事）。
+`thermo-nuclear-review` は worker が起動するため、この Dispatcher の上限には含めない。
 
 ### 「更新:」行のフォーマット制約
 
