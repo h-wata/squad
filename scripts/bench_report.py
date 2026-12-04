@@ -115,7 +115,7 @@ def load_task_evals(path: Path) -> dict[tuple[str, str], dict]:
 
 
 def _median(values: list) -> str:
-    nums = [v for v in values if isinstance(v, (int, float)) and not isinstance(v, bool)]
+    nums = _nums(values)
     return f'{median(nums):.0f}' if nums else '-'
 
 
@@ -130,9 +130,12 @@ def _spread(values: list) -> str:
 
 
 def _token_total(rec: dict) -> int | float | None:
-    """Token 4 種のうち測れたものの合計. 1 つも測れていなければ None (unknown)."""
+    """Token 4 種すべて測れた trial の合計. 1 種でも欠けていれば None (unknown).
+
+    測れた種類だけを足すと、部分欠損の trial が小さく見えて幅を歪めるため.
+    """
     nums = _nums([rec.get(c) for c in TOKEN_COLUMNS])
-    return sum(nums) if nums else None
+    return sum(nums) if len(nums) == len(TOKEN_COLUMNS) else None
 
 
 def _is_exact(evals: dict[tuple[str, str], dict] | None, rec: dict) -> bool:
