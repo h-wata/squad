@@ -209,6 +209,27 @@ created_at: "YYYY-MM-DDTHH:MM:SS+09:00"  # 推測せず `date -Iseconds` の値�
   `verify:` を付けない**（worker 側で `verify_status: skipped` になる）。
 - `commands` は acceptance_criteria を機械検証に翻訳したもの。両者がズレないように書く。
 
+## 「チェック化の候補」タスクの作り方
+
+`queue/_inbox.md` の「チェック化の候補」（#136 の category 集計から来るもの）を task 化するときは、
+通常の実装 task と同じく `verify:` を必須にし、次を YAML に明記する。
+
+1. **強制手段の選択順**: 構造 → 型 → 修正先を名指しする lint / CI → テスト → 文書。文書だけに
+   するのは、他の手段で安全に強制できず判断を要するときに限る。
+2. **対応表**: `rule` / `enforcement` / `location` / `past_failure_evidence` の列で、ルール・選んだ
+   強制手段・配置先・根拠となる過去の実失敗（task / PR / report）を対応付ける。より強い手段を
+   採らない場合は理由も記す。
+3. **red の実証**: 過去の実失敗を再現する入力・最小 diff・fixture のいずれかを用意し、新しい
+   チェックが実装前に失敗することを確認する。`acceptance_criteria` にはその失敗の再現と修正後の
+   green を、`verify.commands` には再現確認と通常の test / lint を入れる。架空の例だけでは不可。
+
+category 集計の語彙や、既存 task YAML の `verify` ブロックの書式と矛盾させない。Dispatcher が
+過去の失敗の証拠を渡していない場合は、仮の根拠を捏造せず、その情報を求める旨を返す。
+
+出典（要約・再構成）: pstack-claude `correct` skill,
+https://raw.githubusercontent.com/michael-denyer/pstack-claude/46aeee2de99972fe3ca6b977f9804c648e40d2e3/plugins/pstack/skills/correct/SKILL.md
+(commit `46aeee2de99972fe3ca6b977f9804c648e40d2e3`)
+
 ## プロジェクト知識 (kioku-mesh)
 
 worker は着手前に `search_memory(project="<project>")` で kioku-mesh から PJ の規約 /

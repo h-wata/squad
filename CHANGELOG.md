@@ -4,6 +4,10 @@
 
 ### Added
 
+- Dispatcher の inbox に「チェック化の候補」を強い強制手段（構造→型→名指し lint / CI→テスト→文書）へ
+  変換し、過去の実失敗で red を証明する手順を追加した。`task-yaml-author` には対応表と
+  `acceptance_criteria` / `verify` への red / green 証拠の記載を求める。`[SWEEP]` の深い監査では、
+  指摘だけを返す `thermo-nuclear-review` agent を使う (pstack-claude@46aeee2, Refs #136)。
 - `scripts/eval_trajectory.py --backfill`: 未評価の最終 report (completed / blocked) だけを `metrics/task_evals.jsonl` に
   追記するバッチ評価 (Refs #130)。`report_id` で重複排除する。transcript が見つからない report は行を書かず stderr に
   出し、それ以外の失敗は error 行で残して次回やり直す (`bench_report.py` は error 行を集計から除く)。transcript が

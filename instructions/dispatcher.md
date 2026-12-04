@@ -156,17 +156,44 @@ watcher (`watch.sh`) が低頻度 (既定 15 分) で GitHub Issues / 失敗 CI 
 5. 起票した inbox 項目は `- [x]` に更新し task_id を併記。
 6. 大きい / 破壊的 / 判断に迷う項目は起票せず `要人間判断` でユーザーに上げる。
 
+### 「チェック化の候補」を起票するとき
+
+category 集計が積んだ「チェック化の候補」は、同じ失敗を次の変更で防げる**強制手段**へ
+変換するための実装タスクとして扱う。task-yaml-author には次を渡し、task YAML の
+`acceptance_criteria` と `verify` に具体化させる。
+
+1. 強い手段から検討する: **構造**（誤った経路を使えなくする）→ **型**（不正状態を
+   書けなくする）→ **修正先を名指しする lint / CI** → **振る舞いテスト** → **文書**。
+   判断が残る場合だけ文書に留める。
+2. ルール / 強制手段 / 置き場所 / 根拠となる過去の失敗（task・PR・report 等）を対応表に
+   して task YAML に載せる。上位の手段を採らない場合は理由も残す。
+3. 追加するチェックは、過去の実際の失敗を再現する入力で **red** になることを先に確認する。
+   その再現手順と red の証拠、修正後に green になる確認を `acceptance_criteria` と
+   `verify` に含める。似た仮想例だけで済ませない。
+4. #136 の category 集計が積んだ候補であること、既存の task YAML の `verify` ブロックの
+   形式と矛盾しないことを確認する。
+
+出典（要約・再構成）: pstack-claude `correct` skill,
+https://raw.githubusercontent.com/michael-denyer/pstack-claude/46aeee2de99972fe3ca6b977f9804c648e40d2e3/plugins/pstack/skills/correct/SKILL.md
+(commit `46aeee2de99972fe3ca6b977f9804c648e40d2e3`)
+
 ### `[SWEEP] 新規タスクなし` を受けたら
 
 発見すべき新規がない時間帯。idle を遊ばせず**一通りのレビュー・監査**を回す:
 
 - 空き worker が**いれば**、既存コード / open PR / backlog のうち**まだ見ていない領域を1つ**選び、
   レビュー or 軽い監査タスクを1件だけ割り当てる（毎回ローテーションして全体を一通り見る）。
+  セキュリティと正しさを深く監査するタスクでは、監査の中身として
+  `thermo-nuclear-review` agent を使い、同 agent の指摘だけを収集させる。
 - 空き worker が**いなければ何もしない**（稼働中タスクを優先）。
 - sweep で見つけた問題は通常の発見と同様 inbox/タスク化する。
 
 **重要**: ループが回っても **merge gate は人間が維持**（自動 merge しない）。自分が起票した
 ものは必ずレビューに乗せ、Comprehension Debt（理解しないまま積み上がる差分）を溜めない。
+
+出典（要約・再構成）: pstack-claude `thermo-nuclear-review` skill,
+https://raw.githubusercontent.com/michael-denyer/pstack-claude/46aeee2de99972fe3ca6b977f9804c648e40d2e3/plugins/pstack/skills/thermo-nuclear-review/SKILL.md
+(commit `46aeee2de99972fe3ca6b977f9804c648e40d2e3`)
 
 ## タスクYAML フォーマット
 
