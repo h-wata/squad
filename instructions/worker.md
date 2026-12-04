@@ -162,9 +162,9 @@ task YAML に `verify:` ブロックがあるタスクは、`status: completed` 
    - **3 回失敗は仮説の失敗ではなく設計起因のサインであることが多い。** blocked 報告の
      `notes` には「試した仮説」と「なぜアーキテクチャ起因と考えるか」も書く。それが
      次の担当者（人間 or 再発注 worker）の調査の出発点になる。
-   - **2 回目の fail の後は、3 回目の修正に入る前に「それまでの修正が共有していた前提」を 1 文で書き、
+   - **verify の 2 回目の fail の後は、次の修正に入る前に「それまでの修正が共有していた前提」を 1 文で書き、
      その前提を直接確かめてから直す。** 前提は report の `notes` (blocked なら「試した仮説」の欄) に残す。
-     前提が崩れたら 3 回目で別の方向を試す。確かめずに同じ前提のまま修正を重ねない。
+     前提が崩れたら次の試行で別の方向を試す。確かめずに同じ前提のまま修正を重ねない。
      <!-- 出典 (要旨を Squad 文脈で書き直したもの): https://github.com/michael-denyer/pstack-claude/tree/46aeee2de99972fe3ca6b977f9804c648e40d2e3/plugins/pstack/skills/principle-attack-the-premise/SKILL.md
           pstack-claude, MIT, Copyright (c) 2026 Lauren Tan / Michael Denyer -->
 
@@ -327,6 +327,9 @@ report の Dispatcher への到達は `watch.sh` に依存する（単一障害�
 `blocking` にできる。実行で裏付けていない指摘 (読んだだけの推測、好み、将来の変更で初めて問題になる懸念) は
 `non_blocking` にする。裏付けた指摘には、使ったコマンドとその出力を添える。再現は使い捨てコピーで行う
 (下の「サボタージュ検証の隔離」に従い、共有 worktree は壊さない)。
+「裏付け」には、失敗するテストや再現スクリプトのほか、grep / diff 等のコマンド出力で事実を示したもの
+(秘密の混入、仕様との明白な不一致など) も含む。code-quality-reviewer 由来の読むだけの指摘も、
+レビュアーが実行で確かめれば `blocking` にできる。
 <!-- 出典 (要旨を Squad 文脈で書き直したもの): https://github.com/michael-denyer/pstack-claude/tree/46aeee2de99972fe3ca6b977f9804c648e40d2e3/plugins/pstack/skills/interrogate/SKILL.md ,
      https://github.com/michael-denyer/pstack-claude/tree/46aeee2de99972fe3ca6b977f9804c648e40d2e3/plugins/pstack/skills/blast-radius/SKILL.md
      pstack-claude, MIT, Copyright (c) 2026 Lauren Tan / Michael Denyer -->

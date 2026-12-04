@@ -99,6 +99,9 @@ criteria が検証形式を指定していればそちらを優先する。自�
 `blocking` にできる。実行で裏付けていない指摘 (読んだだけの推測、好み、将来の変更で初めて問題になる懸念) は
 `non_blocking` にする。裏付けた指摘には、使ったコマンドとその出力を添える。再現は使い捨てコピーで行い、
 共有 worktree は壊さない。
+「裏付け」には、失敗するテストや再現スクリプトのほか、grep / diff 等のコマンド出力で事実を示したもの
+(秘密の混入、仕様との明白な不一致など) も含む。code-quality-reviewer 由来の読むだけの指摘も、
+レビュアーが実行で確かめれば `blocking` にできる。
 <!-- 出典 (要旨を Squad 文脈で書き直したもの): https://github.com/michael-denyer/pstack-claude/tree/46aeee2de99972fe3ca6b977f9804c648e40d2e3/plugins/pstack/skills/interrogate/SKILL.md ,
      https://github.com/michael-denyer/pstack-claude/tree/46aeee2de99972fe3ca6b977f9804c648e40d2e3/plugins/pstack/skills/blast-radius/SKILL.md
      pstack-claude, MIT, Copyright (c) 2026 Lauren Tan / Michael Denyer -->
