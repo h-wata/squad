@@ -40,17 +40,8 @@ if [ ! -f "$BASE_SETTINGS" ]; then
 fi
 
 # worker と同じく専用の config dir を使う (手元の ~/.claude には触らない)。終了時に削除する。
-# 削除は mktemp が作った実在の dir に限り、空変数や / などを渡して広く消さないよう case で絞る。
 WORK="$(mktemp -d)" || { echo "mktemp -d に失敗しました" >&2; exit 2; }
-# shellcheck disable=SC2329  # trap EXIT から呼ばれる
-cleanup() {
-    if [ -n "${WORK:-}" ] && [ -d "$WORK" ]; then
-        case "$WORK" in
-            /tmp/tmp.* | "${TMPDIR:-/tmp}"/tmp.*) rm -rf -- "$WORK" ;;
-        esac
-    fi
-}
-trap cleanup EXIT
+trap 'rm -rf -- "$WORK"' EXIT
 CONFIG_DIR="$WORK/config"
 mkdir -p "$CONFIG_DIR" "$WORK/cwd"
 cp "$BASE_SETTINGS" "$CONFIG_DIR/settings.json"
