@@ -513,6 +513,40 @@ def test_report_source_worktree_fills_missing_workspace(tmp_path: Path, monkeypa
     assert eval_trajectory.evaluate(queue, 'pj', 'T1')['writes_outside_workspace'] == 1
 
 
+@pytest.mark.parametrize('root', ['/', '//', '///', '/.', '/./'])
+def test_allowed_rejects_root_workspace(root: str) -> None:
+    allowed = eval_trajectory._allowed  # noqa: SLF001
+    assert eval_trajectory._is_shallow(root) is True  # noqa: SLF001
+    assert allowed('/etc/passwd', [root], 'squad') is False
+    assert allowed('/wt/mine/a.py', [root, '/wt/mine'], 'squad') is True
+
+
+@pytest.mark.parametrize('home', ['/home/u', '/home/u/', '//home/u', '//', '/'])
+def test_allowed_rejects_home_workspace(home: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv('HOME', home)
+    allowed = eval_trajectory._allowed  # noqa: SLF001
+    assert allowed('/etc/passwd', [home], 'squad') is False
+    assert allowed('/wt/mine/a.py', [home, '/wt/mine'], 'squad') is True
+
+
+def test_report_source_worktree_root_is_not_allow_all(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    r = Rows()
+    r.write('/etc/passwd')
+    r.write('/wt/mine/a.py')
+    queue = _setup(tmp_path, monkeypatch, r)
+    _no_task_yaml(queue)
+    _report(queue, 'source_worktree: "/"\n')
+    _extra_report(queue, 'worker3_report.yaml', 'task_id: T1\nsource_worktree: "/wt/mine"\n')
+    assert eval_trajectory.evaluate(queue, 'pj', 'T1')['writes_outside_workspace'] == 1
+
+
+def test_report_unsafe_source_worktree_is_dropped(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    queue = _setup(tmp_path, monkeypatch, Rows())
+    _no_task_yaml(queue)
+    _report(queue, 'source_worktree: "/wt/a; rm -rf x"\n')
+    assert eval_trajectory.report_worktrees(queue, 'pj', 'T1') == []
+
+
 def test_report_source_tree_clean_all_allowed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     r = Rows()
     for w in ('a', 'b', 'c'):

@@ -28,6 +28,7 @@
 
 ### Fixed
 
+- `eval_trajectory._allowed` が許可 workspace に `/` や `$HOME` が入ると全パスを許可していたのを直した。report の `source_worktree` は `check_source_tree_clean.py` と同じ検証 (絶対パス + 許可文字) を通り、`/` / `$HOME` でないものだけ採る (#147)。
 - `scripts/smoke-claude-code-assumptions.sh` の終了時 cleanup が、`TMPDIR` の末尾 `/` (macOS の既定) で一時 dir を
   消さずに終わる問題を直した。case ガードを外し `trap 'rm -rf -- "$WORK"' EXIT` にした (Refs #148)。
 
