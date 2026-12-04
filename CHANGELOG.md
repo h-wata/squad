@@ -4,6 +4,10 @@
 
 ### Added
 
+- `scripts/bench_report.py` に wall_clock_sec と token 合計の「最小〜最大」列を追加し、docs/benchmark.md に
+  実行確認の手順と「差がばらつきより小さければ差なし」の判定ルールを書いた (Refs #130)。
+  pstack (MIT) の explain-the-number / benchmark-checklist を参考に書き直したもので、出典はコミット
+  46aeee2de99972fe3ca6b977f9804c648e40d2e3。
 - Dispatcher の inbox に「チェック化の候補」を強い強制手段（構造→型→名指し lint / CI→テスト→文書）へ
   変換し、過去の実失敗で red を証明する手順を追加した。`task-yaml-author` には対応表と
   `acceptance_criteria` / `verify` への red / green 証拠の記載を求める。`[SWEEP]` の深い監査では、

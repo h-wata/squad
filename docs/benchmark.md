@@ -45,9 +45,40 @@ task を自動で投げる runner は持たない (構成を切り替えるた�
    python3 scripts/bench_report.py
    ```
 
+## 結果を読む前の実行確認
+
+数字を比べる前に、次の 3 つを確認する。どれかが崩れていれば、その config の数字は使わない。
+
+1. **実行件数**: 各 config の `trials` が想定どおり (3 以上) か。足りなければ流し忘れか、計測 (`measure_task_cost.py`) の漏れ
+2. **出力の存在**: 各 trial に report (`reports/` か `reports/archive/`) と `metrics/task_costs.jsonl` の行があるか。
+   成功の trial では、受け入れ条件の成果物 (PR・commit・ファイル) が実際にあるか。速い trial ほど、作業が
+   行われずに終わっていないかを疑う
+3. **失敗の数**: `成功` が `trials` より少ない config は、失敗した trial の token と時間が中央値に混ざる。
+   失敗の原因 (エラー・タイムアウト) を report で確認してから数字を読む
+
+## 差の判定ルール
+
+2 つの config の差は、**中央値の差が、2 つの config の最小〜最大の幅のうち広い方より小さければ「差なし」** と読む。
+中央値の差が広い方の幅に収まっているなら、同じ構成を測り直しても同じくらいずれる。
+
+- 例: A の wall_clock_sec が中央値 120、最小〜最大が 90〜160。B が中央値 110 で幅が 100〜120 (20) なら、広い方は A の 70。差 10 は 70 より小さいので差なし
+- 幅は失敗した trial も含めた全 trial から計算する。失敗で極端に短く (長く) なった trial が幅を広げ、「差なし」に
+  寄りやすくなる。`成功` が `trials` より少ない config は、原因を確認してから判定する
+- trial が 3 件程度だと、外れ値 1 件で幅が大きく広がる。幅は粗い目安として読む
+- 幅が `-` (trial 1 件) の config は判定できない。trial を足す
+- 「差あり」と書くときは、数字と一緒に trial 数・最小〜最大・何が効いたか (限界要因) も書く。限界要因を
+  説明できない差は「結論なし」にする
+- `bench_report.py` は 1 行ずつ出すだけで、2 行を比べた「差なし」の表示はしない (config の組み合わせが
+  多く、どれを基準にするかは読む人が決めるため)。上の規則で手で判定する
+
+出典: ばらつきと実行確認の考え方は pstack (MIT) の principle-explain-the-number と benchmark-checklist を参考に、
+squad の用語で書き直した (文章の丸写しではない)。
+<https://github.com/michael-denyer/pstack-claude/tree/46aeee2de99972fe3ca6b977f9804c648e40d2e3/plugins/pstack/skills>
+
 ## 出力の読み方
 
-`bench_report.py` は suite × config ごとに 1 行を出す。数値は trial の中央値で、測れなかった値 (unknown) は除く。
+`bench_report.py` は suite × config ごとに 1 行を出す。数値は trial の中央値で、測れなかった値 (unknown) は除く。末尾の 2 列は、中央値だけでは分からない
+ばらつきを「最小〜最大」で出す。
 
 | 列 | 意味 |
 |---|---|
@@ -56,6 +87,8 @@ task を自動で投げる runner は持たない (構成を切り替えるた�
 | input_tokens ... cache_creation_tokens | token の中央値 |
 | wall_clock_sec | task YAML の発行から report の `completed_at` までの秒数の中央値 |
 | attempts | verify の試行回数の中央値 (verdict が無ければ `-`) |
+| wall_clock_sec 最小〜最大 | wall_clock_sec の最小〜最大。測れなかった trial は除く。有効な trial が 1 件以下なら `-` |
+| tokens合計 最小〜最大 | trial ごとの token 合計 (input / output / cache_read / cache_creation のうち測れたものの和) の最小〜最大。1 つも測れていない trial は除く。有効な trial が 1 件以下なら `-` |
 | 重複作業 | 同じ task に report (cross-review を除く) が 2 件以上ある trial 数 / trials。索引が無ければ `-` |
 
 数字を読むときの注意:
