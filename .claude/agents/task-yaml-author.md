@@ -209,6 +209,43 @@ created_at: "YYYY-MM-DDTHH:MM:SS+09:00"  # 推測せず `date -Iseconds` の値�
   `verify:` を付けない**（worker 側で `verify_status: skipped` になる）。
 - `commands` は acceptance_criteria を機械検証に翻訳したもの。両者がズレないように書く。
 
+## 「チェック化の候補」タスクの作り方
+
+`queue/_inbox.md` の「チェック化の候補」（#136 の category 集計から来るもの）を task 化するときは、
+通常の実装 task と同じく `verify:` を必須にし、次を YAML に明記する。
+
+1. **強制手段の選択順**: 構造 → 型 → 修正先を名指しする lint / CI → テスト → 文書。文書だけに
+   するのは、他の手段で安全に強制できず判断を要するときに限る。
+2. **対応表**: `rule` / `enforcement` / `location` / `past_failure_evidence` の列で、ルール・選んだ
+   強制手段・配置先・根拠となる過去の実失敗（task / PR / report）を対応付ける。より強い手段を
+   採らない場合は理由も記す。
+3. **red の実証**: 過去の実失敗を再現する入力・最小 diff・fixture のいずれかを用意し、新しい
+   チェックが実装前に失敗することを確認する。`acceptance_criteria` にはその失敗の再現と修正後の
+   green を、`verify.commands` には再現確認と通常の test / lint を入れる。架空の例だけでは不可。
+
+category 集計の語彙や、既存 task YAML の `verify` ブロックの書式と矛盾させない。Dispatcher が
+渡す inbox 行から、そこに記載された task / PR / report を辿り、過去の失敗の証拠を task YAML の
+対応表へ渡す。証拠を辿れない場合は仮の根拠を捏造せず、その情報を求める旨を返す。
+
+出典（要約・再構成）: pstack-claude `correct` skill,
+https://raw.githubusercontent.com/michael-denyer/pstack-claude/46aeee2de99972fe3ca6b977f9804c648e40d2e3/plugins/pstack/skills/correct/SKILL.md
+(commit `46aeee2de99972fe3ca6b977f9804c648e40d2e3`)
+
+## 監査タスクの書き方
+
+Dispatcher の `[SWEEP]` でセキュリティと正しさの深い監査を起票するときは、task YAML の
+`description` に次を明記する。Dispatcher は `thermo-nuclear-review` を起動しない。割り当てられた
+worker が、対象の worktree、branch / PR diff、監査する範囲を渡して、
+`thermo-nuclear-review` の本文を指示として **general-purpose サブエージェント**を起動する。
+
+- サブエージェントに渡す対象は、絶対 worktree パス、base と head、対象 PR または branch、変更範囲、
+  必要なら既知の懸念点とする。監査対象は追加・変更された差分に限定する。
+- worker はサブエージェントの根拠付き指摘だけを収集する。指摘ゼロの場合も含め、pass / fail /
+  approve / request changes などの合否をサブエージェントに出させず、worker 自身も代わりに合否を
+  宣言しない。
+- worker は収集した指摘（または指摘なしという観測）と対象・実行した検証を worker report に載せる。
+  task YAML には、Dispatcher が起動主体ではなく worker がサブエージェントを起動することを明記する。
+
 ## プロジェクト知識 (kioku-mesh)
 
 worker は着手前に `search_memory(project="<project>")` で kioku-mesh から PJ の規約 /
