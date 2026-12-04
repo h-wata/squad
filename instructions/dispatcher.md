@@ -159,23 +159,10 @@ watcher (`watch.sh`) が低頻度 (既定 15 分) で GitHub Issues / 失敗 CI 
 ### 「チェック化の候補」を起票するとき
 
 category 集計が積んだ「チェック化の候補」は、同じ失敗を次の変更で防げる**強制手段**へ
-変換するための実装タスクとして扱う。task-yaml-author には次を渡し、task YAML の
-`acceptance_criteria` と `verify` に具体化させる。
-
-1. 強い手段から検討する: **構造**（誤った経路を使えなくする）→ **型**（不正状態を
-   書けなくする）→ **修正先を名指しする lint / CI** → **振る舞いテスト** → **文書**。
-   判断が残る場合だけ文書に留める。
-2. ルール / 強制手段 / 置き場所 / 根拠となる過去の失敗（task・PR・report 等）を対応表に
-   して task YAML に載せる。上位の手段を採らない場合は理由も残す。
-3. 追加するチェックは、過去の実際の失敗を再現する入力で **red** になることを先に確認する。
-   その再現手順と red の証拠、修正後に green になる確認を `acceptance_criteria` と
-   `verify` に含める。似た仮想例だけで済ませない。
-4. #136 の category 集計が積んだ候補であること、既存の task YAML の `verify` ブロックの
-   形式と矛盾しないことを確認する。
-
-出典（要約・再構成）: pstack-claude `correct` skill,
-https://raw.githubusercontent.com/michael-denyer/pstack-claude/46aeee2de99972fe3ca6b977f9804c648e40d2e3/plugins/pstack/skills/correct/SKILL.md
-(commit `46aeee2de99972fe3ca6b977f9804c648e40d2e3`)
+変換するための実装タスクとして扱う。規則、対応表の列名、過去の失敗の証拠を辿る手順は
+`.claude/agents/task-yaml-author.md` の「チェック化の候補」タスクの作り方に一本化する。
+Dispatcher は inbox の候補行と、その行から辿れる task / PR / report の根拠を task-yaml-author
+に渡す。
 
 ### `[SWEEP] 新規タスクなし` を受けたら
 
@@ -183,8 +170,9 @@ https://raw.githubusercontent.com/michael-denyer/pstack-claude/46aeee2de99972fe3
 
 - 空き worker が**いれば**、既存コード / open PR / backlog のうち**まだ見ていない領域を1つ**選び、
   レビュー or 軽い監査タスクを1件だけ割り当てる（毎回ローテーションして全体を一通り見る）。
-  セキュリティと正しさを深く監査するタスクでは、監査の中身として
-  `thermo-nuclear-review` agent を使い、同 agent の指摘だけを収集させる。
+  セキュリティと正しさを深く監査する場合、Dispatcher 自身は `thermo-nuclear-review` を起動せず、
+  監査 task を worker に起票する。worker が task YAML の手順に従って同 agent を
+  general-purpose サブエージェントとして起動し、その指摘だけを収集する。
 - 空き worker が**いなければ何もしない**（稼働中タスクを優先）。
 - sweep で見つけた問題は通常の発見と同様 inbox/タスク化する。
 
@@ -591,6 +579,7 @@ Dispatcher はイベント要約（task_id / worker / 状態変化 / 成果物 /
 立ててよいサブエージェントは `task-yaml-author` と `dashboard-updater` の 2 つだけ。
 自分の判断を再確認するため / 下調べのために追加のサブエージェントを立てない。
 調査が必要なら worker タスクとして起票する（それが Dispatcher の仕事）。
+`thermo-nuclear-review` は worker が起動するため、この Dispatcher の上限には含めない。
 
 ### 「更新:」行のフォーマット制約
 
