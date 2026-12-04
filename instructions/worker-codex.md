@@ -95,6 +95,14 @@ criteria が検証形式を指定していればそちらを優先する。自�
    `non_blocking` の要素でもよい (書式は揃えない。集計スクリプトが両方を読む)。
 5. `queue/projects/<project>/reports/worker4_review.yaml` に結果を書く。
 
+**指摘の blocking 条件**: 実行 (失敗するテスト、再現スクリプト、コマンド出力) で裏付けた指摘だけを
+`blocking` にできる。実行で裏付けていない指摘 (読んだだけの推測、好み、将来の変更で初めて問題になる懸念) は
+`non_blocking` にする。裏付けた指摘には、使ったコマンドとその出力を添える。再現は使い捨てコピーで行い、
+共有 worktree は壊さない。
+<!-- 出典 (要旨を Squad 文脈で書き直したもの): https://github.com/michael-denyer/pstack-claude/tree/46aeee2de99972fe3ca6b977f9804c648e40d2e3/plugins/pstack/skills/interrogate/SKILL.md ,
+     https://github.com/michael-denyer/pstack-claude/tree/46aeee2de99972fe3ca6b977f9804c648e40d2e3/plugins/pstack/skills/blast-radius/SKILL.md
+     pstack-claude, MIT, Copyright (c) 2026 Lauren Tan / Michael Denyer -->
+
 `category` は `scripts/review_category_tally.py` と `squad graph sync` が数え、web dashboard の
 「review 指摘」タブに出す (#136)。同じ category の失敗が別々の task で 2 回出ると `queue/_inbox.md` に
 チェック化の候補が 1 行入る (同じ task の中の複数の指摘は 1 回と数え、`result: pass` 等の確認項目は失敗に
