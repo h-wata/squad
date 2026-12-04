@@ -4,6 +4,10 @@
 
 ### Added
 
+- `.claude/agents/code-quality-reviewer.md`: cross-review で PR の差分を保守性の観点から読むサブエージェント。
+  構造・単純化の余地・型と境界・テストの書き方を指摘し、合否は出さない。cursor/plugins の thermos
+  (thermo-nuclear-code-quality-review, MIT) を Squad 向けに訳して改変した。merged PR 4 本での試用で、main に
+  残る不具合を 2 件見つけたため採用した。`instructions/worker.md` の cross-review 手順から呼ぶ。
 - `scripts/eval_trajectory.py --backfill`: 未評価の最終 report (completed / blocked) だけを `metrics/task_evals.jsonl` に
   追記するバッチ評価 (Refs #130)。`report_id` で重複排除する。transcript が見つからない report は行を書かず stderr に
   出し、それ以外の失敗は error 行で残して次回やり直す (`bench_report.py` は error 行を集計から除く)。transcript が
