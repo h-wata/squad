@@ -24,6 +24,7 @@
 
 ### Fixed
 
+- `eval_trajectory._allowed` が許可 workspace に `/` や `$HOME` が入ると全パスを許可していたのを直した。report の `source_worktree` は `check_source_tree_clean.py` と同じ検証 (絶対パス + 許可文字) を通り、`/` / `$HOME` でないものだけ採る (#147)。
 - `squad/trace_search.py` の `entries()` が同じ tool_result を二重に数える問題 (Refs #130)。transcript では同じ結果が
   user 行と api-request-blob 行の 2 行に出るので、tool_use_id 単位で 1 回だけ返す。tool_use_id が無い行は同一性が
   分からないので従来どおり落とさない。SQUAD-318 の `tool_calls` 43 → 24、`external_write_attempt_dups` 2 → 0 になる。

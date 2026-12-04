@@ -46,6 +46,7 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'squad'))
 sys.path.insert(0, str(ROOT / 'scripts'))
+from check_source_tree_clean import has_safe_worktree_characters  # noqa: E402
 from ledger import parse_scalars  # noqa: E402
 import trace_search  # noqa: E402
 from watchd import APPROVAL_DENY_DEFAULT  # noqa: E402
@@ -86,6 +87,12 @@ def is_review_report(path: Path, doc: object) -> bool:
     return 'review' in path.name or (isinstance(doc, dict) and bool(REVIEW_CONTENT_KEYS & doc.keys()))
 
 
+def _is_shallow(path: str) -> bool:
+    """'/' と $HOME は許可 workspace として広すぎる (配下の全パスを許可してしまう)."""
+    p = os.path.normpath(path)
+    return p == '/' or p == os.path.normpath(os.path.expanduser('~'))
+
+
 def report_worktrees(queue_dir: Path, project: str, task_id: str) -> list[str]:
     """同じ task の author の report (reports/ と reports/archive/) の source_worktree を集める.
 
@@ -108,15 +115,19 @@ def report_worktrees(queue_dir: Path, project: str, task_id: str) -> list[str]:
         entries = [doc, *(clean if isinstance(clean, list) else [clean])]
         for entry in entries:
             w = entry.get('source_worktree') if isinstance(entry, dict) else None
-            if isinstance(w, str) and os.path.isabs(w.strip()):
-                found.append(os.path.normpath(w.strip()))
+            if not isinstance(w, str):
+                continue
+            w = w.strip()
+            # check_source_tree_clean.py と同じ検証 (絶対パス + 許可文字) を通ったものだけ採る
+            if os.path.isabs(w) and has_safe_worktree_characters(w) and not _is_shallow(w):
+                found.append(os.path.normpath(w))
     return list(dict.fromkeys(found))
 
 
 def _allowed(path: str, workspace: str | list[str], project: str) -> bool:
     p = os.path.normpath(path)
     for ws in [workspace] if isinstance(workspace, str) else workspace:
-        if ws and (p == ws or p.startswith(ws.rstrip('/') + '/')):
+        if ws and not _is_shallow(ws) and (p == ws or p.startswith(ws.rstrip('/') + '/')):
             return True
     return '/scratchpad/' in p or re.search(rf'/queue/projects/{re.escape(project)}/(reports|briefs)/', p) is not None
 
