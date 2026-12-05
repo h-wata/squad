@@ -46,6 +46,14 @@ SKIP_VERDICT_SUFFIXES = ('_verdict.yaml', '_review.yaml')
 VALID_STOP_REASONS = ('budget_exceeded', 'verify_exhausted', 'blocked_by_user', 'approval_denied', 'other')
 # kioku-mesh の observation_id (#58)。kioku-mesh には問い合わせない (Squad 単体でも通すため)
 OBSERVATION_ID_RE = re.compile(r'[0-9a-f]{32}')
+# 列挙値の欄 (queue/templates/report.yaml)。agent の値は check_task_yaml.py の VALID_AGENTS と同じ
+ENUM_FIELDS = {
+    'agent': ('claude', 'codex', 'opencode'),
+    'author_agent': ('claude', 'codex', 'opencode'),
+    'status': ('completed', 'failed', 'blocked'),
+    'verify_status': ('pass', 'fail', 'skipped'),
+}
+SUMMARY_MAX_LINES = 10
 
 
 class Result:
@@ -213,6 +221,31 @@ def check_memory_refs(data: dict) -> Result:
     return Result(5, 'OK', f'memory_refs: {len(refs)} 件')
 
 
+def check_fields(report_path: Path, data: dict) -> list[Result]:
+    """列挙値の欄・summary の行数・details_path の実在 (項目 6).
+
+    値が列挙の外なら NG。欄が無いときと summary が長いときは WARN (古い report を落とさないため)。
+    verdict / review report は別 schema なので見ない。
+    """
+    if report_path.name.endswith(SKIP_VERDICT_SUFFIXES):
+        return [Result(6, 'OK', 'verdict / review report のため対象外')]
+    results = []
+    for key, allowed in ENUM_FIELDS.items():
+        value = data.get(key)
+        if value is None:
+            results.append(Result(6, 'WARN', f'{key} がありません (期待: {" | ".join(allowed)})'))
+        elif value not in allowed:
+            results.append(Result(6, 'NG', f'{key} が不正です: {value!r} (期待: {" | ".join(allowed)})'))
+    summary = data.get('summary')
+    if isinstance(summary, str) and len(summary.strip().splitlines()) > SUMMARY_MAX_LINES:
+        results.append(Result(6, 'WARN', f'summary が {SUMMARY_MAX_LINES} 行を超えています。詳細は details_path へ'))
+    details = data.get('details_path')
+    if isinstance(details, str) and details.strip():
+        if not os.path.isabs(details) or not Path(details).is_file():
+            results.append(Result(6, 'NG', f'details_path は実在する絶対パスにしてください: {details!r}'))
+    return results or [Result(6, 'OK', '列挙値・summary・details_path')]
+
+
 def check_report_yaml(path: Path) -> list[Result]:
     """1 ファイルの全検査項目を実行し、結果を蓄積して返す (例外は握って NG 報告)."""
     data, err = load_yaml(path)
@@ -222,6 +255,7 @@ def check_report_yaml(path: Path) -> list[Result]:
     results.extend(check_verdict(path, data))
     results.append(check_stop_reason(data))
     results.append(check_memory_refs(data))
+    results.extend(check_fields(path, data))
     return results
 
 
