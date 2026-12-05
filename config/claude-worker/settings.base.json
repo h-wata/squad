@@ -32,7 +32,9 @@
       "Bash(gh repo delete*)",
       "Bash(gh release delete*)",
       "Bash(mkfs*)",
-      "Bash(dd if=*)"
+      "Bash(dd if=*)",
+      "Bash(git stash pop*)",
+      "Bash(git stash apply*)"
     ],
     "ask": []
   },

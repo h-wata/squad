@@ -10,6 +10,8 @@ SQUAD_DRY_RUN=1 で settings/scaffold の pre-flight だけを実行させ、tmu
 
 from __future__ import annotations
 
+from fnmatch import fnmatchcase
+
 import hashlib
 import json
 import os
@@ -475,6 +477,30 @@ def test_dispatcher_and_worker_settings_get_squad_statusline(tmp_path: Path) -> 
     local = json.loads((root / '.claude' / 'settings.local.json').read_text())
     assert 'statusLine' not in local
     assert disp['hooks'] == local['hooks']
+
+
+def test_dispatcher_settings_deny_its_forbidden_commands(tmp_path: Path) -> None:
+    """Dispatcher の禁止コマンド (instructions/dispatcher.md の禁止事項) は deny で止める。worker には足さない."""
+    root = _fake_root(tmp_path)
+    workspace = tmp_path / 'ws'
+    workspace.mkdir()
+
+    r = _run_start(root, workspace, 'testsess')
+
+    assert r.returncode == 0, r.stderr
+    disp = _dry_run_settings(r.stdout, 'DISPATCHER_SETTINGS_JSON')['permissions']['deny']
+    worker = _dry_run_settings(r.stdout, 'WORKER_SETTINGS_JSON').get('permissions', {}).get('deny', [])
+    local = json.loads((root / '.claude' / 'settings.local.json').read_text())
+    assert set(local.get('permissions', {}).get('deny', [])) <= set(disp)
+    for cmd in (
+        "pkill -f 'watch.sh'",
+        'gh issue list --repo o/r --search foo',
+        'gh pr list --search "is:open"',
+        'gh pr merge 12 --squash',
+    ):
+        assert any(fnmatchcase(cmd, d[len('Bash(') : -1]) for d in disp if d.startswith('Bash(')), cmd
+        assert not any(fnmatchcase(cmd, d[len('Bash(') : -1]) for d in worker if d.startswith('Bash(')), cmd
+    assert not fnmatchcase('gh pr list --limit 200', 'gh pr list*--search*')
 
 
 def test_settings_example_runs_on_event_for_user_prompt_submit(tmp_path: Path) -> None:

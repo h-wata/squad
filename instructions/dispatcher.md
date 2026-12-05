@@ -191,9 +191,9 @@ https://raw.githubusercontent.com/michael-denyer/pstack-claude/46aeee2de99972fe3
 task_id: TASK-001
 project: my-app
 assigned_to: worker1
-agent: claude            # claude | codex
+agent: claude            # claude | codex | opencode
 routing_reason: "実装メイン、Codex は別タスクで並列のためここは Claude"
-model: "sonnet"          # Claude 時のみ (opus/sonnet/haiku)。Codex 時は無視
+model: "sonnet"          # Claude 時のみ (opus/sonnet/haiku/fable)。Codex 時は無視
 priority: high
 title: "タスクのタイトル"
 description: |
@@ -385,7 +385,7 @@ task YAML に `max_wall_clock_min` を書くと、`created_at` からその分�
 
 report YAML に含まれる必須フィールド (worker 側責務):
 - `report_id:` (UUIDv4。配達の主キー。worker が新規作成時に一度だけ発番する)
-- `agent: claude | codex`
+- `agent: claude | codex | opencode`
 - `author_agent:` (同上、cross-review 用)
 - `verify_status: pass | fail | skipped` (検証ゲートの結果)
 - `pr_url:` (PR を投げた場合は必須)
@@ -531,19 +531,16 @@ report は 4 フィールドをトップレベルに直接書くフラット形�
 `source_tree_clean:` の下にマッピング（単一）/ リスト（複数 worktree）で書く
 ネスト形式のどちらでもよい（SQUAD-251）。
 
-### マージ前ゲート: `/pr-ready`
+### マージ前ゲート
 
-現状 `/pr-ready` skill は未実装で、`gh pr view` 等のコマンドによる手動確認で代替している。
+PR を「merge 可」としてユーザーに報告する前に、
+`gh pr view <PR#> --json mergeable,mergeStateStatus,statusCheckRollup` で GitHub 上の状態を独立確認する。
+worker report の `verify_status: pass` や「CI 緑」を鵜呑みにしない。ローカル pytest が通っていても
+PR が CONFLICTING だったり、コンフリクトで CI が未トリガー（no checks）のことがある。
 
-PR を「merge 可」としてユーザーに報告する前に、必ず `/pr-ready <PR#>` で GitHub 上の
-状態を独立確認する。worker report の `verify_status: pass` や「CI 緑」を鵜呑みにしない。
-ローカル pytest が通っていても PR が CONFLICTING だったり、コンフリクトで CI が未トリガー
-（no checks）のことがある。`/pr-ready` は mergeable / mergeStateStatus・CI checks・base との
-コミット差分（squash-merge 後の重複検出）を見て MERGE可否を判定する。
-
-NOT-READY（CONFLICTING / 重複コミット / CI 未トリガー）なら、rebase 修正タスクを worker に
-振り直してから再度 `/pr-ready` で確認する。base が squash-merge された stacked PR は
-`git rebase --onto origin/<base> <旧base先頭> <head>` で重複を落とす。
+NOT-READY（CONFLICTING / CI 未トリガー）なら、修正タスクを worker に振り直してから再確認する。
+base が squash-merge された stacked PR は、worker に origin/main を merge させる
+(worker は force push を deny されているので rebase は使えない)。
 
 ## dashboard 更新ルール
 
@@ -715,18 +712,17 @@ Codex (W4) のコンテキスト管理は Codex 側のセッション再開機�
 
 ## ワーカー利用可能 Skill (Claude 側)
 
+worker が確実に読めるのは squad repo の `.claude/skills/` だけ (トークンありの起動では CLAUDE_CONFIG_DIR を分けるため、
+`~/.claude` の skill は見えない)。
+
 | コマンド | 用途 |
 |----------|------|
-| /analyze-logs | ROS/kachaka-api ログ解析 |
-| /git-history | Git 履歴・変更追跡 |
-| /ros-analyze | ROS2 システム状態 |
-| /plan | 実装プラン作成 |
-| /survey | PDF / リポジトリ索引 |
-| /write-spec | 仕様書生成 |
-| /cross-review | ドキュメント整合性 |
+| /safe-pathspec-commit | 並行 WIP を巻き込まない pathspec commit |
 | /inherit-wip | 中断 WIP 引継ぎ |
-| /release-apply | リリース適用 |
-| /safe-pathspec-commit | 安全な pathspec commit |
+| /systematic-debugging | バグ・テスト失敗の根本原因調査 |
+| /github-writing | PR 本文・Issue / PR コメントの書き方 |
+| /ja-natural-review | 日本語の文章の書き癖を直す |
+| /post-merge-cleanup | merge 後のクリーンアップ |
 
 タスク description に `/<skill>` の使用を指示すること。
 
@@ -749,12 +745,9 @@ Codex (W4) のコンテキスト管理は Codex 側のセッション再開機�
 - 口頭だけの依頼（必ずタスクYAML作成）
 - 報告なし完了扱い
 - ユーザー依頼を直接実行（必ず worker タスクとして委譲）
-- `pkill -f 'watch.sh'` — 全セッションの本番 watcher が同時に死に、さらに pkill を含む
-  `bash -c` 自身も cmdline がマッチして kill される (exit 144、後続処理が丸ごとスキップ)。
-  テスト watcher は起動時に PID を控えて `kill <pid>` で止める。
-- `gh issue list --search` / `gh pr list --search` — この環境ではリポジトリスコープを無視し
-  他リポジトリの結果を返す (`--repo` を付けても同様)。`--limit N` の全 list を取って
-  grep でフィルタする。task YAML に Issue 検索を書くときも `--search` を指定しない。
+- `pkill -f 'watch.sh'`、`gh issue/pr list --search`、`gh pr merge` は start.sh が settings の deny に入れている。
+  テスト watcher は起動時に PID を控えて `kill <pid>` で止める。Issue / PR の検索は `--limit N` の list を
+  grep する (`--search` は repo スコープを無視する)。task YAML にも `--search` を書かない。
 
 ## ワークフロー例
 

@@ -454,21 +454,25 @@ class TestStallDetection:
         assert (f'{w.cfg.session}:w1', 'y') in w.tmux.sent
         assert (f'{w.cfg.session}:w1', 'Enter') in w.tmux.sent
 
-    def test_dangerous_approval_is_held_not_answered(self, watcher: tuple[Watcher, Path]) -> None:
-        """#54: 危険操作の承認プロンプトには y/Enter を送らず、critical で 1 回だけ上げる."""
+    @pytest.mark.parametrize('cmd', ['rm -rf build', 'rm -f -r build', 'git stash pop'])
+    def test_dangerous_approval_is_held_not_answered(self, watcher: tuple[Watcher, Path], cmd: str) -> None:
+        """#54: 危険操作の承認プロンプトには y/Enter を送らず、critical で 1 回だけ上げる.
+
+        フラグを分けた rm -f -r も保留する (settings.base.json の deny と揃える。ADR 0010)。
+        """
         w, queue = watcher
         d = make_project(queue, 'pj', session='testsess')
         (d / 'tasks' / 'worker1.yaml').write_text('task_id: T1\n')
         w.cfg.stall_cycles = 1
         w.refresh_owned_projects()
-        w.tmux.captures[f'{w.cfg.session}:w1'] = ['Bash(rm -rf build)\nDo you want to proceed?\n1. Yes']
+        w.tmux.captures[f'{w.cfg.session}:w1'] = [f'Bash({cmd})\nDo you want to proceed?\n1. Yes']
         for _ in range(3):
             w.check_workers()
         assert w.tmux.sent == []
         held = [e for e in w.nq.unacked() if '[APPROVAL-HOLD' in e['message']]
         assert len(held) == 1
         assert held[0]['priority'] == 'critical'
-        assert 'rm -rf' in held[0]['message']
+        assert cmd in held[0]['message']
         assert not [e for e in w.nq.unacked() if '停止' in e['message']]  # 保留中は停止通報しない
 
     def test_same_dangerous_prompt_on_next_task_is_held_again(self, watcher: tuple[Watcher, Path]) -> None:

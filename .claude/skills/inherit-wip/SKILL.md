@@ -19,7 +19,7 @@ git の working tree 差分から状態を逆算して仕上げる手順をパ�
 ## 引数
 
 `$ARGUMENTS` には以下のいずれかを指定:
-- 元タスクの YAML パス（例: `queue/tasks/worker2.yaml`）
+- 元タスクの YAML パス（例: `queue/projects/<project>/tasks/worker2.yaml`）
 - 関連 issue 番号（例: `#7 Phase 3`）
 - 関連 commit hash（例: `8b06c14 直後の WIP`）
 
@@ -76,9 +76,9 @@ task YAML / 設計書の acceptance_criteria を読み下し、各項目を以�
 
 ```bash
 # プロジェクトの規約に合わせて実行
-ruff check --fix src/ 2>/dev/null || true
+ruff check --fix <変更ファイル> 2>/dev/null || true
 yapf -i <変更ファイル> 2>/dev/null || true
-PYTHONPATH=src python -m pytest tests/ -v -x 2>&1 | tail -50
+python3 -m pytest tests/ -q -x 2>&1 | tail -50
 
 # CHANGELOG への entry 追加（プロジェクトに CHANGELOG.md があれば）
 ```

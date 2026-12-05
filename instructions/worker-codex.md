@@ -154,7 +154,8 @@ dict にする)。category の無い `issues` は数えない。
   残したまま、新しいパスだけ report に書かない（そのファイルは前タスクの内容のままで
   今回の成果物ではない）
 
-report を正しく保存すれば watcher が Dispatcher へ通知する。`report_id` が無い / UUID で
+書いたら `python3 {SQUAD_ROOT}/scripts/check_report_yaml.py <report.yaml>` を通す (assumptions・verdict・
+列挙値・details_path を検査する)。report を正しく保存すれば watcher が Dispatcher へ通知する。`report_id` が無い / UUID で
 ない report は握り潰されず `[REPORT-INVALID]` として通知され、再出力を求められる。
 
 ## 自律性と安全

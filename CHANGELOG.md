@@ -4,6 +4,11 @@
 
 ### Added
 
+- エージェント向けの文章に書かれていた決まりを検査に移した。`check_report_yaml.py` の項目 6 (report の列挙値・
+  summary の行数・details_path)、watchd の承認保留と worker の deny の同期テスト (ADR 0010)、エージェント向け
+  Markdown の古いパス・旧レイアウト・見えない skill を見つけるテスト、category 表と語彙の一致テスト。
+- Dispatcher の `--settings` に `pkill -f watch.sh` / `gh issue|pr list --search` / `gh pr merge` の deny を足した。
+- worker の deny と watchd の承認保留に `git stash pop` / `git stash apply` を足した (stash は全 worktree で共有)。
 - `scripts/bench_report.py` に wall_clock_sec と token 合計の「最小〜最大」列を追加し、docs/benchmark.md に
   実行確認の手順と「差がばらつきより小さければ差なし」の判定ルールを書いた (Refs #130)。
   pstack (MIT) の explain-the-number / benchmark-checklist を参考に書き直したもので、出典はコミット
@@ -36,6 +41,9 @@
 
 ### Fixed
 
+- watchd の承認保留がフラグを分けた `rm -f -r` を見逃していた (worker の deny は止めていた)。
+- 指示書・skill・docs の現行と食い違う記述を直した (旧 queue/tasks/、pane 指定、未実装の /pr-ready、worker から
+  見えない skill の表、components.md の抜けなど)。
 - `eval_trajectory._allowed` が許可 workspace に `/` や `$HOME` が入ると全パスを許可していたのを直した。report の `source_worktree` は `check_source_tree_clean.py` と同じ検証 (絶対パス + 許可文字) を通り、`/` / `$HOME` でないものだけ採る (#147)。
 - `scripts/smoke-claude-code-assumptions.sh` の終了時 cleanup が、`TMPDIR` の末尾 `/` (macOS の既定) で一時 dir を
   消さずに終わる問題を直した。case ガードを外し `trap 'rm -rf -- "$WORK"' EXIT` にした (Refs #148)。
@@ -67,6 +75,8 @@
 
 ### Changed
 
+- worker.md の report YAML 例を外し、`queue/templates/report.yaml` と `check_report_yaml.py` に任せた
+  (常時の指示書 34,053 → 30,302 バイト)。
 - `metrics/task_evals.jsonl` を `.gitignore` に足した。`--backfill` が追記し続けるファイルで、追跡すると main が常に dirty になるため (Refs #130)。
 - P0 の追いかけ修正 (Refs #130)。trace は session が一致しても時間窓の両端が揃わなければ approximate にし、session_id があるのに JSONL が無い report は他 session の近似にせず missing とする。
   外部書き込みの指標は `is_error` の呼び出しを数えず、試行と読める `external_write_attempts` / `external_write_attempt_dups` に改名した。

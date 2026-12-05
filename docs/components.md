@@ -15,12 +15,14 @@ README から移した、ファイルごとの役割の詳細表、`squad` CLI�
 | `squad/graph.py` | task / report YAML から探索グラフの派生索引 `queue/.graph.db` を作る (`squad graph sync / why / show / status`)。つなぎ方は下の「squad graph」 |
 | `squad/trace_search.py` / `squad/mask.py` | worker の Claude Code transcript を横断検索する `squad trace search / get`。出力は `pi-log-triage.sh` と同じ規則で secret をマスクする |
 | `squad/web.py` | 既定は読み取り専用の Web ダッシュボード (`queue/.graph.db` と tmux だけを読む)。詳細は下の「squad web」 |
-| `instructions/dispatcher.md` / `worker.md` / `worker-codex.md` | 各エージェントの役割定義。Claude には `--append-system-prompt`、Codex (W4) には同等フラグが無いため初期プロンプトとして渡す |
+| `instructions/dispatcher.md` / `worker.md` / `worker-codex.md` / `worker-qwen.md` | 各エージェントの役割定義。Claude には `--append-system-prompt`、Codex (W4) には同等フラグが無いため初期プロンプトとして渡す。`worker-qwen.md` は Opencode worker への追加指示 |
 | `queue/projects/<project>/` | PJ 単位のタスク/報告 YAML 置き場 |
 | `dashboard.md` / `dashboards/<project>.md` | 全体 index / PJ 別の進捗ダッシュボード |
 | `.claude/agents/dashboard-updater.md` | report 受領後に dashboard.md / dashboards/<pj>.md を更新するサブエージェント (haiku) |
 | `.claude/agents/task-yaml-author.md` | Dispatcher が worker への task YAML を生成する際に使うサブエージェント定義 |
 | `.claude/agents/verifier.md` | worker の実装完了後、`verify:` ブロックを独立検証するサブエージェント定義 |
+| `.claude/agents/code-quality-reviewer.md` | cross-review で worker が呼ぶ、保守性の観点の読み取り専用レビュー (合否は出さない) |
+| `.claude/agents/thermo-nuclear-review.md` | 監査タスクで worker が呼ぶ、セキュリティと正しさの読み取り専用監査 (合否は出さない) |
 
 `queue/templates/task.yaml` 等に登場する `{WORK_DIR}` プレースホルダは、各リポジトリの
 checkout / git worktree を置く親ディレクトリ（`{SQUAD_ROOT}` の親ディレクトリに相当）を指す。

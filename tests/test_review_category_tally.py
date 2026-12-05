@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import re
 import sqlite3
 import sys
 
@@ -519,3 +520,11 @@ def test_graph_sync_migrates_schema4_db(queue: Path) -> None:
     assert 'intent:x/OLD' not in nodes  # 他の表も YAML から作り直す (派生索引)
     graph.sync(queue, db)  # 2 回目 (version が一致した DB) も同じ
     assert graph.status(db) is not None
+
+
+@pytest.mark.parametrize('doc', ['instructions/worker.md', 'instructions/worker-codex.md'])
+def test_instruction_vocabulary_table_matches_code(doc: str) -> None:
+    """指示書の category 表は VOCABULARY の写し。片方だけ足すと集計と指示がずれる (#136)."""
+    text = (ROOT / doc).read_text(encoding='utf-8')
+    rows = re.findall(r'^\| `([a-z-]+)` \|', text, re.M)
+    assert tuple(rows) == tally.VOCABULARY

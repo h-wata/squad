@@ -43,7 +43,8 @@ from typing import Any
 
 import yaml
 
-# 初期語彙 (Issue #136)。instructions/worker-codex.md と instructions/worker.md に同じ表がある
+# 初期語彙 (Issue #136)。instructions/worker.md と worker-codex.md の表はこの写し
+# (tests/test_review_category_tally.py が一致を見る)
 VOCABULARY = (
     'stale-state',
     'identity-mismatch',
