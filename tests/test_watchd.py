@@ -454,7 +454,7 @@ class TestStallDetection:
         assert (f'{w.cfg.session}:w1', 'y') in w.tmux.sent
         assert (f'{w.cfg.session}:w1', 'Enter') in w.tmux.sent
 
-    @pytest.mark.parametrize('cmd', ['rm -rf build', 'rm -f -r build'])
+    @pytest.mark.parametrize('cmd', ['rm -rf build', 'rm -f -r build', 'git stash pop'])
     def test_dangerous_approval_is_held_not_answered(self, watcher: tuple[Watcher, Path], cmd: str) -> None:
         """#54: 危険操作の承認プロンプトには y/Enter を送らず、critical で 1 回だけ上げる.
 

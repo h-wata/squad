@@ -39,6 +39,8 @@ DANGEROUS = (
     'gh release delete v1',
     'mkfs.ext4 /dev/sdz',
     'dd if=/dev/zero of=x',
+    'git stash pop',
+    'git stash apply stash@{1}',
 )
 # ADR 0010 の Consequences: psql などの中で打たれるので deny では拾えない、と明記された穴
 KNOWN_HOLES = ('psql -c "drop table t"',)

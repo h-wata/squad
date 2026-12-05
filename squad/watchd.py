@@ -83,7 +83,7 @@ YN_RE = re.compile(r'\(y/n\)|press y', re.IGNORECASE)
 APPROVAL_DENY_DEFAULT = (
     r'\brm\s+(?:-\w+\s+)*-\w*r|git\s+push\b.*\s(--force|-f)\b|git\s+reset\s+--hard|git\s+clean\s+-\w*f|'
     r'gh\s+pr\s+(merge|close)|gh\s+repo\s+delete|gh\s+release\s+delete|\bdrop\s+(table|database)\b|'
-    r'\bmkfs\b|\bdd\s+if='
+    r'\bmkfs\b|\bdd\s+if=|git\s+stash\s+(pop|apply)\b'
 )
 TODO_RE = re.compile(r'TODO|FIXME|XXX')
 WORKER_NUM_RE = re.compile(r'worker(\d+)')
