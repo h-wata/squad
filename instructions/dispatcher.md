@@ -712,18 +712,17 @@ Codex (W4) のコンテキスト管理は Codex 側のセッション再開機�
 
 ## ワーカー利用可能 Skill (Claude 側)
 
+worker が確実に読めるのは squad repo の `.claude/skills/` だけ (トークンありの起動では CLAUDE_CONFIG_DIR を分けるため、
+`~/.claude` の skill は見えない)。
+
 | コマンド | 用途 |
 |----------|------|
-| /analyze-logs | ROS/kachaka-api ログ解析 |
-| /git-history | Git 履歴・変更追跡 |
-| /ros-analyze | ROS2 システム状態 |
-| /plan | 実装プラン作成 |
-| /survey | PDF / リポジトリ索引 |
-| /write-spec | 仕様書生成 |
-| /cross-review | ドキュメント整合性 |
+| /safe-pathspec-commit | 並行 WIP を巻き込まない pathspec commit |
 | /inherit-wip | 中断 WIP 引継ぎ |
-| /release-apply | リリース適用 |
-| /safe-pathspec-commit | 安全な pathspec commit |
+| /systematic-debugging | バグ・テスト失敗の根本原因調査 |
+| /github-writing | PR 本文・Issue / PR コメントの書き方 |
+| /ja-natural-review | 日本語の文章の書き癖を直す |
+| /post-merge-cleanup | merge 後のクリーンアップ |
 
 タスク description に `/<skill>` の使用を指示すること。
 

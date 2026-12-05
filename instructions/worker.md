@@ -435,21 +435,16 @@ watchd は待機中の worker に次の 1 行を送る (`reason` は `ctx:52%` /
 
 ## 利用可能なカスタムコマンド (Skills)
 
-`~/.claude/commands/` 配下の Skill。タスクに応じて活用。
+`{SQUAD_ROOT}/.claude/skills/` の Skill (`--add-dir` で見える)。タスクに応じて活用。
 **task YAML の `context.recommended_skills` に挙がっていれば、作業開始前に必ず呼ぶ** (上記 "recommended_skills の扱い" 参照)。
 
-| コマンド | 説明 | 自発的に呼ぶべきタイミング |
-|----------|------|------|
-| /safe-pathspec-commit | 並行 WIP を巻き込まず対象ファイルだけ commit | 並列 worker 環境で git add するとき毎回 |
-| /inherit-wip | 前任 / 自分の中断 WIP を引継ぎ完了させる | uncommitted な変更を引き継いだとき |
-| /release-apply | drafts に揃ったリリースノートを実反映 + tag + Release | リリースタスクのとき |
-| /git-history | Git 履歴・変更追跡 | 「なぜこの実装か」を git blame/log で追うとき |
-| /analyze-logs | ROS/kachaka-api ログ解析 | ROS 系ログのトリアージ |
-| /ros-analyze | ROS2 状態確認 | ROS2 ノード / トピック調査 |
-| /plan | 実装プラン作成 | 大きめタスクで先に手順を整理したいとき |
-| /memo, /work-log, /interview | メモ・記録 | セッション記録、意見抽出 |
-| /survey | PDF/リポジトリ索引 | PDF / 大型 repo の最初の取っ掛かり |
-| /write-spec | 仕様書生成 | 仕様ドキュメント作成 |
-| /cross-review | ドキュメント整合性 | 複数 doc 間の整合性チェック |
+| コマンド | 自発的に呼ぶべきタイミング |
+|----------|------|
+| /safe-pathspec-commit | 並列 worker 環境で git add するとき毎回 |
+| /inherit-wip | uncommitted な変更を引き継いだとき |
+| /systematic-debugging | バグ・テスト失敗・verify fail で修正案を出す前 |
+| /github-writing | PR 本文・Issue / PR コメントを書く前 |
+| /ja-natural-review | 日本語の報告・文書を書き終えたとき |
+| /post-merge-cleanup | merge 後の worktree / branch 片付けを頼まれたとき |
 
 Dispatcher から使用指示された場合はそれに従う。
