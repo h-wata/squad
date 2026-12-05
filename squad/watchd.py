@@ -81,7 +81,7 @@ YN_RE = re.compile(r'\(y/n\)|press y', re.IGNORECASE)
 # 承認プロンプトにこれが写っていたら自動受理せず Dispatcher に上げる (#54)。
 # capture は末尾 40 行なので、直前に流れた出力に一致しても止まる (安全側に倒す)。
 APPROVAL_DENY_DEFAULT = (
-    r'\brm\s+-\w*r|git\s+push\b.*\s(--force|-f)\b|git\s+reset\s+--hard|git\s+clean\s+-\w*f|'
+    r'\brm\s+(?:-\w+\s+)*-\w*r|git\s+push\b.*\s(--force|-f)\b|git\s+reset\s+--hard|git\s+clean\s+-\w*f|'
     r'gh\s+pr\s+(merge|close)|gh\s+repo\s+delete|gh\s+release\s+delete|\bdrop\s+(table|database)\b|'
     r'\bmkfs\b|\bdd\s+if='
 )
