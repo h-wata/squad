@@ -51,7 +51,7 @@ AskUserQuestion で確認:
 | ✓ | repo | `h-wata/mesh-mem`（main worktree の cwd の origin remote から自動取得可） |
 | ✓ | worktree path | `/home/gisen/work/mesh-mem-wt-issue51` |
 | ✓ | branch 名 | `feat/issue-51-mcp-proactive-save` |
-|   | 元 author worker pane | `ros-agents:0.1`（dispatcher 環境） |
+|   | 元 author worker の window | `<session>:w1`（dispatcher 環境） |
 |   | project 名（dashboard 更新時） | `mesh-mem` |
 
 複数 PR を一括処理する場合、(PR, worktree, branch) のセットを並べる。
@@ -138,12 +138,12 @@ INDEX="<squad のルート>/dashboard.md"
 
 ### Step 7: （任意）元 worker への ack
 
-Dispatcher 環境で tmux session に worker pane がある場合:
+Dispatcher 環境で tmux session に worker の window (`w1`-`w4`) がある場合:
 
 ```bash
-tmux send-keys -t <session>:0.<pane> "[merge 完了] PR #<N> (<title>) merged at <HH:MM>。お疲れさまでした。引き続き待機していてください。"
+tmux send-keys -t <session>:w<N> -l "[merge 完了] PR #<N> (<title>) merged at <HH:MM>。お疲れさまでした。引き続き待機していてください。"
 sleep 0.5
-tmux send-keys -t <session>:0.<pane> Enter
+tmux send-keys -t <session>:w<N> Enter
 ```
 
 **重要**: メッセージと Enter は別コマンドで sleep を挟む。同一 `send-keys

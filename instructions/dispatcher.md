@@ -191,9 +191,9 @@ https://raw.githubusercontent.com/michael-denyer/pstack-claude/46aeee2de99972fe3
 task_id: TASK-001
 project: my-app
 assigned_to: worker1
-agent: claude            # claude | codex
+agent: claude            # claude | codex | opencode
 routing_reason: "実装メイン、Codex は別タスクで並列のためここは Claude"
-model: "sonnet"          # Claude 時のみ (opus/sonnet/haiku)。Codex 時は無視
+model: "sonnet"          # Claude 時のみ (opus/sonnet/haiku/fable)。Codex 時は無視
 priority: high
 title: "タスクのタイトル"
 description: |
@@ -385,7 +385,7 @@ task YAML に `max_wall_clock_min` を書くと、`created_at` からその分�
 
 report YAML に含まれる必須フィールド (worker 側責務):
 - `report_id:` (UUIDv4。配達の主キー。worker が新規作成時に一度だけ発番する)
-- `agent: claude | codex`
+- `agent: claude | codex | opencode`
 - `author_agent:` (同上、cross-review 用)
 - `verify_status: pass | fail | skipped` (検証ゲートの結果)
 - `pr_url:` (PR を投げた場合は必須)
@@ -531,19 +531,16 @@ report は 4 フィールドをトップレベルに直接書くフラット形�
 `source_tree_clean:` の下にマッピング（単一）/ リスト（複数 worktree）で書く
 ネスト形式のどちらでもよい（SQUAD-251）。
 
-### マージ前ゲート: `/pr-ready`
+### マージ前ゲート
 
-現状 `/pr-ready` skill は未実装で、`gh pr view` 等のコマンドによる手動確認で代替している。
+PR を「merge 可」としてユーザーに報告する前に、
+`gh pr view <PR#> --json mergeable,mergeStateStatus,statusCheckRollup` で GitHub 上の状態を独立確認する。
+worker report の `verify_status: pass` や「CI 緑」を鵜呑みにしない。ローカル pytest が通っていても
+PR が CONFLICTING だったり、コンフリクトで CI が未トリガー（no checks）のことがある。
 
-PR を「merge 可」としてユーザーに報告する前に、必ず `/pr-ready <PR#>` で GitHub 上の
-状態を独立確認する。worker report の `verify_status: pass` や「CI 緑」を鵜呑みにしない。
-ローカル pytest が通っていても PR が CONFLICTING だったり、コンフリクトで CI が未トリガー
-（no checks）のことがある。`/pr-ready` は mergeable / mergeStateStatus・CI checks・base との
-コミット差分（squash-merge 後の重複検出）を見て MERGE可否を判定する。
-
-NOT-READY（CONFLICTING / 重複コミット / CI 未トリガー）なら、rebase 修正タスクを worker に
-振り直してから再度 `/pr-ready` で確認する。base が squash-merge された stacked PR は
-`git rebase --onto origin/<base> <旧base先頭> <head>` で重複を落とす。
+NOT-READY（CONFLICTING / CI 未トリガー）なら、修正タスクを worker に振り直してから再確認する。
+base が squash-merge された stacked PR は、worker に origin/main を merge させる
+(worker は force push を deny されているので rebase は使えない)。
 
 ## dashboard 更新ルール
 

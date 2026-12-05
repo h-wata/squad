@@ -632,7 +632,7 @@ tmux send-keys -t "$SESSION_NAME:aux" "cd $WORKSPACE_Q && echo 'Aux-Shell ready 
 # PONYTAIL_DEFAULT_MODE: ponytail プラグイン導入済み環境でロール別に制御する。
 #   Dispatcher は YAML 管理のみでコードを書かないため off、Worker 1-3 は実装担当のため
 #   full。プラグイン未導入なら無視されるだけで無害。レベルを変えたい場合はここを編集
-#   (lite/full/ultra)。導入手順は README の「Ponytail 連携 (任意)」参照。
+#   (lite/full/ultra)。導入手順は docs/ponytail.md 参照。
 # トークンがあれば worker と同じ流儀の専用 config dir (<session>/dispatcher) で起動し、
 # グローバルの ask ルール (rm 等) で止まらないようにする。権限モードは --settings の auto mode のまま
 # (bypass にはしない)。
