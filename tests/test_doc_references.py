@@ -61,3 +61,17 @@ def test_components_lists_every_instruction_and_agent() -> None:
     text = (ROOT / 'docs' / 'components.md').read_text(encoding='utf-8')
     names = [p.name for p in (*ROOT.glob('instructions/*.md'), *ROOT.glob('.claude/agents/*.md'))]
     assert not [n for n in names if n not in text]
+
+
+def test_skill_tables_name_skills_workers_can_load() -> None:
+    """指示書の Skill 表に載せた名前が repo の .claude/skills にある.
+
+    トークンありの起動では worker の CLAUDE_CONFIG_DIR を分けるので ~/.claude の skill は見えない (ADR 0010)。
+    どの起動でも見えるのは --add-dir で渡す squad repo の .claude/skills だけ。
+    """
+    have = {p.parent.name for p in ROOT.glob('.claude/skills/*/SKILL.md')}
+    missing = []
+    for doc in ROOT.glob('instructions/*.md'):
+        for i, line in enumerate(doc.read_text(encoding='utf-8').splitlines(), 1):
+            missing += [f'{doc.name}:{i}: /{n}' for n in re.findall(r'^\| /([\w-]+)', line) if n not in have]
+    assert not missing, 'worker から見えない skill:\n' + '\n'.join(missing)
