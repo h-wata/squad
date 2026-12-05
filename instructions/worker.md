@@ -199,50 +199,21 @@ request_changes の投票。**upstream OSS リポジトリへの投稿もすべ�
 なお auto mode classifier が `gh pr comment` をブロックして blocked になる事例があるため
 (SQUAD-004-fix3)、止まったら Dispatcher に代理投稿を依頼してよい。
 
-タスク完了後、`queue/projects/<project>/reports/worker{N}_report.yaml` に報告作成:
+タスク完了後、`{SQUAD_ROOT}/queue/templates/report.yaml` を写して
+`queue/projects/<project>/reports/worker{N}_report.yaml` に書く。欄の意味と必須・任意はテンプレートのコメントにある。
+書いたら `python3 {SQUAD_ROOT}/scripts/check_report_yaml.py <report.yaml>` を通す
+(assumptions・verdict・列挙値・summary の行数・details_path を検査する)。
+保存すれば watch.sh が Dispatcher に届けるので、`tmux send-keys` での連絡は要らない。
 
-```yaml
-report_id: "3f2b1c8e-..."  # 必須: UUIDv4。新規作成時に一度だけ発番する (下記ルール)
-task_id: TASK-001
-project: my-app
-worker: worker1
-agent: claude              # 必須: claude | codex | opencode
-author_agent: claude       # 必須: PR/成果物の作成 agent (cross-review 用)
-status: completed          # completed / failed / blocked
-verify_status: pass        # 必須: pass / fail / skipped (検証ゲートの結果)
-verdict_path: ""           # verify した場合は worker{N}_verdict.yaml の絶対パス
-pr_url: ""                 # PR を投げた場合は必須
-summary: "実行結果の概要"     # 10行以内
-details_path: ""           # 詳細を書いた場合のみ worker{N}_details.md の絶対パスを入れる (通常は空文字のまま)
-assumptions: []            # 必須: 仕様が沈黙していて自分で決めた点。無ければ "none" と明記
-                           #   良し悪しは問わない。判断したことを隠さないための欄。
-                           #   受け入れ条件と実装が厳密には噛み合わないと気付いたら、
-                           #   自分で解釈して押し通さずここに書く
-issues: []
-notes: ""                  # blocked 時は verdict パス + 残課題を必ず記載
-git_head: ""               # 任意: 作業対象 worktree の HEAD SHA (無ければ空欄)
-session_id: ""             # 推奨 (SQUAD-261): $CLAUDE_CODE_SESSION_ID の値をそのまま記録
-quota_5h_before_pct: ""    # 任意 (SQUAD-265): quota 計測をしたい task のみ (下記参照)
-quota_5h_after_pct: ""
-quota_7d_before_pct: ""
-quota_7d_after_pct: ""
-quota_source: ""           # "usage_cache_file" | "tmux_status_line" | "unavailable"
-completed_at: "2026-05-18T12:00:00"
-```
+テンプレートでは伝わらない判断だけをここに書く。
 
-`session_id` は `echo "$CLAUDE_CODE_SESSION_ID"` で取得できる自セッションの識別子。
-report に記録しておくと `scripts/measure_task_cost.py` が
-`~/.claude/projects/*/<session_id>.jsonl` を直接特定して集計できるようになり、同一 cwd で
-並行稼働する他 worker / Dispatcher のセッションを誤って混入させずに済む
-(記録が無い場合は時間窓による近似集計にフォールバックする)。
-
-`quota_5h_*_pct` / `quota_7d_*_pct` は 5h/7d usage limit の消費を測りたい task でのみ記録する
-(任意)。task 着手前後に `python3 scripts/measure_task_cost.py --quota-snapshot` を実行し、
-出力 JSON の `five_hour_pct` / `seven_day_pct` / `source` を before/after にそれぞれ転記する。
-**この値はアカウント全体で共有される**ため、並行稼働する他 worker / Dispatcher の消費も混ざり、
-単一 task の消費を厳密に分離できるわけではない (詳細は SQUAD-265 report 参照)。
-
-テンプレート: `queue/templates/report.yaml`
+- `assumptions` には、仕様が沈黙していて自分で決めた点を書く。受け入れ条件と実装が厳密には噛み合わないと
+  気付いたら、自分で解釈して押し通さずここに書く
+- `report_id` は新規作成時に一度だけ `python3 -c "import uuid; print(uuid.uuid4())"` で発番する。
+  同じ報告の書き直しでは変えず、別の報告 (前回の report を写したものを含む) では必ず振り直す。
+  振り直さないと新しい報告が配達済みとして抑止される
+- `session_id` には `echo "$CLAUDE_CODE_SESSION_ID"` の値を入れる (`measure_task_cost.py` が transcript を特定する)
+- `summary` は結論だけにし、長くなるなら `worker{N}_details.md` に分けて `details_path` に絶対パスを書く
 
 ### issues と review 指摘の category (任意)
 
@@ -271,29 +242,6 @@ issues:
 | `scope-creep` | 指示範囲外の変更 |
 | `doc-mismatch` | 文書と実装の食い違い |
 | `other` | 上のどれでもない |
-
-### report_id の発番ルール（必須・再利用禁止）
-
-`report_id` は watcher が Dispatcher への配達を重複なく行うための主キー。
-
-- **新規作成時に一度だけ発番する**: `python3 -c "import uuid; print(uuid.uuid4())"`
-- **同じ報告の修正・再出力・archive からの復帰では変えない**（内容を書き直しても同じ ID）
-- **別の報告には必ず新しい ID を振る**（内容が前回と同一でも使い回さない）
-- 欠落・UUID でない値は握り潰さず `[REPORT-INVALID]` として Dispatcher に通知され、
-  schema 準拠での再出力を求められる。前回の report をコピーして使うときは
-  **必ず report_id を振り直す**（振り直さないと新しい報告が配達済みとして抑止される）。
-
-`summary` は10行厳守。超過する場合は `details_path` に詳細ファイル
-(`worker{N}_details.md`)を分離して置き、`summary` には結論1-2文と
-details_path への参照のみを書く。
-
-report を正しい場所 (`queue/projects/<project>/reports/worker{N}_report.yaml`)
-に保存すれば、`watch.sh` が自動的に検知して Dispatcher に届ける。手動での
-追加連絡は不要（`tmux send-keys` を自分で叩く必要はない）。
-
-report の Dispatcher への到達は `watch.sh` に依存する（単一障害点）。`watch.sh`
-が停止していると report が届かない。`start.sh` 起動時に `watch.sh` が稼働して
-いるか確認し、停止していれば再起動すること。
 
 ## 作業の進め方
 
