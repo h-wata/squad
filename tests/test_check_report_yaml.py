@@ -13,6 +13,8 @@ from __future__ import annotations
 from pathlib import Path
 import sys
 
+import pytest
+
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / 'scripts'))
 
@@ -175,3 +177,42 @@ def test_memory_refs_invalid_is_ng(tmp_path: Path) -> None:
     for extra in ('memory_refs: abc\n', 'memory_refs: {}\n', obs_prefixed, 'memory_refs: ["123"]\n'):
         p = _report(pj, base + extra)
         assert 5 in _ng_items(check_report_yaml(p))
+
+
+FULL = (
+    'task_id: T1\nworker: worker1\nagent: claude\nauthor_agent: claude\n'
+    'status: blocked\nverify_status: fail\nassumptions: none\n'
+)
+
+
+@pytest.mark.parametrize(
+    ('field', 'bad'),
+    [('agent', 'coder'), ('author_agent', 'human'), ('status', 'complete'), ('verify_status', 'passed')],
+)
+def test_enum_field_out_of_range_is_ng(tmp_path: Path, field: str, bad: str) -> None:
+    """実際の report にあった書き間違い (worker.md の report 欄の列挙を機械化したもの)."""
+    pj = _project(tmp_path)
+    p = _report(pj, FULL.replace(f'{field}: ', f'{field}: {bad} #', 1))
+    assert 6 in _ng_items(check_report_yaml(p))
+
+
+def test_full_report_fields_are_ok(tmp_path: Path) -> None:
+    pj = _project(tmp_path)
+    p = _report(pj, FULL)
+    assert _statuses(check_report_yaml(p))[6] == 'OK'
+
+
+def test_missing_enum_field_and_long_summary_only_warn(tmp_path: Path) -> None:
+    pj = _project(tmp_path)
+    p = _report(pj, 'task_id: T1\nstatus: blocked\nassumptions: none\nsummary: |\n' + '  x\n' * 11)
+    results = [r for r in check_report_yaml(p) if r.item == 6]
+    assert results
+    assert {r.status for r in results} == {'WARN'}
+
+
+def test_details_path_must_exist(tmp_path: Path) -> None:
+    pj = _project(tmp_path)
+    assert 6 in _ng_items(check_report_yaml(_report(pj, FULL + 'details_path: "worker1_details.md"\n')))
+    details = pj / 'reports' / 'worker1_details.md'
+    details.write_text('x')
+    assert 6 not in _ng_items(check_report_yaml(_report(pj, FULL + f'details_path: "{details}"\n')))

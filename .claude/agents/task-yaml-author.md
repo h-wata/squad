@@ -92,7 +92,7 @@ Dispatcher から明示指定があればそれに従う。無ければ自分で
 task_id: TASK-<連番>
 project: <project>
 assigned_to: worker<N>
-agent: claude | codex
+agent: claude | codex | opencode
 model: "sonnet"  # claude のみ (opus|sonnet|haiku)。codex は項目省略。選び方は下記
 author_agent: codex  # codex の場合のみ
 routing_reason: "..."  # 必須
@@ -315,7 +315,7 @@ Codex は auto mode あるが、cross-review タスクでは:
 
 ## task_id 採番
 
-`queue/projects/<project>/dashboards/<project>.md` または最新 reports/* から
+`{SQUAD_ROOT}/dashboards/<project>.md` または最新 reports/* から
 最大 TASK 番号を grep で抽出 → +1 する:
 
 ```bash

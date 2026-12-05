@@ -13,7 +13,7 @@ task_id: TASK-XXX
 project: <project>
 # 例: worker1 / worker2 / worker3 / worker4
 worker: worker1
-# 必須: claude | codex (実際に作業した agent 種別)
+# 必須: claude | codex | opencode (実際に作業した agent 種別。scripts/check_report_yaml.py が検査する)
 agent: claude
 # 必須: 成果物 (PR 等) を作成した agent。
 # cross-review タスクではレビュー対象の作者を指す

@@ -80,5 +80,5 @@
 
 - `--settings` に渡した statusLine は `~/.claude/settings.json` の statusLine より優先された
 - command はシェル経由で動き、環境変数が展開された (`"${PROBE_ROOT}/probe.sh"` が動いた)。
-  `config/claude-worker/settings.base.json` はこれを使い `"${CLAUDE_CONFIG_DIR}/../../../../scripts/statusline.py"` を指す
+  (squad は `start.sh` が worker ごとの settings.json に `scripts/statusline.py` の絶対パスを書く)
 - pane に設定した `SQUAD_WORKER_ID` などの環境変数は command にも渡る
