@@ -331,10 +331,14 @@ fi
 #   Dispatcher はこの対象外。ユーザーが外部 (claude.ai/code や モバイルアプリ) から Dispatcher に直接
 #   繋ぎたい場合があるため据え置き。SQUAD_ENABLE_RC=1 で worker も含めて RC を有効化できる (既定は 0 = off)。
 ENABLE_RC="${SQUAD_ENABLE_RC:-0}"
+# Dispatcher に打たせない Bash。理由は instructions/dispatcher.md の禁止事項
+# (pkill -f watch.sh は全セッションの watcher と自分の bash -c まで殺す。gh の --search は repo スコープを無視する。
+# merge は人間が持つ)。
+DISPATCHER_DENY='["Bash(pkill -f*watch*)", "Bash(gh issue list*--search*)", "Bash(gh pr list*--search*)", "Bash(gh pr merge*)"]'
 _settings_json() {
-    # $1: statusline.py に渡す追加引数 (空可)、$2: 1 なら disableRemoteControl を足す
+    # $1: statusline.py に渡す追加引数 (空可)、$2: 1 なら disableRemoteControl を足す、$3: 足す deny (JSON の list、空可)
     SETTINGS_FILE_PATH="$SETTINGS_FILE" STATUSLINE_SCRIPT="$SCRIPT_DIR/scripts/statusline.py" \
-        STATUSLINE_ARGS="$1" DISABLE_RC="$2" python3 -c "
+        STATUSLINE_ARGS="$1" DISABLE_RC="$2" EXTRA_DENY="${3:-[]}" python3 -c "
 import json
 import os
 import shlex
@@ -347,12 +351,14 @@ if os.environ['STATUSLINE_ARGS']:
 data['statusLine'] = {'type': 'command', 'command': cmd}
 if os.environ['DISABLE_RC'] == '1':
     data['disableRemoteControl'] = True
+deny = data.setdefault('permissions', {}).setdefault('deny', [])
+deny += [d for d in json.loads(os.environ['EXTRA_DENY']) if d not in deny]
 print(json.dumps(data))
 "
 }
 _disable_rc=1
 [ "$ENABLE_RC" = "1" ] && _disable_rc=0
-DISPATCHER_SETTINGS_JSON="$(_settings_json '--name dispatcher' 0)" && WORKER_SETTINGS_JSON="$(_settings_json '' "$_disable_rc")" || {
+DISPATCHER_SETTINGS_JSON="$(_settings_json '--name dispatcher' 0 "$DISPATCHER_DENY")" && WORKER_SETTINGS_JSON="$(_settings_json '' "$_disable_rc")" || {
     echo "エラー: Dispatcher / worker 用 settings JSON の生成に失敗しました" >&2
     exit 1
 }

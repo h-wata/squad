@@ -746,12 +746,9 @@ Codex (W4) のコンテキスト管理は Codex 側のセッション再開機�
 - 口頭だけの依頼（必ずタスクYAML作成）
 - 報告なし完了扱い
 - ユーザー依頼を直接実行（必ず worker タスクとして委譲）
-- `pkill -f 'watch.sh'` — 全セッションの本番 watcher が同時に死に、さらに pkill を含む
-  `bash -c` 自身も cmdline がマッチして kill される (exit 144、後続処理が丸ごとスキップ)。
-  テスト watcher は起動時に PID を控えて `kill <pid>` で止める。
-- `gh issue list --search` / `gh pr list --search` — この環境ではリポジトリスコープを無視し
-  他リポジトリの結果を返す (`--repo` を付けても同様)。`--limit N` の全 list を取って
-  grep でフィルタする。task YAML に Issue 検索を書くときも `--search` を指定しない。
+- `pkill -f 'watch.sh'`、`gh issue/pr list --search`、`gh pr merge` は start.sh が settings の deny に入れている。
+  テスト watcher は起動時に PID を控えて `kill <pid>` で止める。Issue / PR の検索は `--limit N` の list を
+  grep する (`--search` は repo スコープを無視する)。task YAML にも `--search` を書かない。
 
 ## ワークフロー例
 
