@@ -41,6 +41,9 @@
 
 ### Fixed
 
+- worker が検証用に打った `tmux kill-server` で squad の tmux サーバーごと落ちた。pane の中では `$TMUX` が
+  squad のサーバーを指し、`-L` / `-S` が無いと `TMUX_TMPDIR` より優先される。start.sh が dispatcher と worker の
+  PATH の先頭に `bin/tmux-guard/tmux` を置き、`-L` / `-S` の無い `kill-server` だけを止めるようにした。
 - watchd の承認保留がフラグを分けた `rm -f -r` を見逃していた (worker の deny は止めていた)。
 - 指示書・skill・docs の現行と食い違う記述を直した (旧 queue/tasks/、pane 指定、未実装の /pr-ready、worker から
   見えない skill の表、components.md の抜けなど)。

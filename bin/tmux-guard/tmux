@@ -1,0 +1,40 @@
+#!/bin/bash
+# squad の pane 用 tmux ラッパー。start.sh が dispatcher / worker の PATH の先頭に置く。
+#
+# -L / -S を付けない kill-server だけを止め、他はすべて本物の tmux に渡す。
+# pane の中では $TMUX が squad の tmux サーバーを指す。tmux は -L / -S が無いと
+# TMUX_TMPDIR より $TMUX を優先するので、検証用のつもりの kill-server が全セッションを落とす
+# (2026-12-07 に W4 の Python スクリプトから起きた)。PATH で効かせるので、
+# Codex の YOLO モードや subprocess の中から呼ばれても止まる。
+# ponytail: tmux の引数解析を最小限なぞるだけ。kill-session や別名定義は見ていない。
+
+self_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+args=("$@")
+sock=0
+i=0
+while [ "$i" -lt "$#" ]; do
+    case "${args[$i]}" in
+        -L | -S) sock=1 i=$((i + 2)) ;;
+        -L* | -S*) sock=1 i=$((i + 1)) ;;
+        -f | -c | -T) i=$((i + 2)) ;;
+        --) i=$((i + 1)) && break ;;
+        -*) i=$((i + 1)) ;;
+        *) break ;;
+    esac
+done
+
+# 先頭のコマンドと、; で続けたコマンド。kill-server は kill-ser まで縮めても通る
+cmd_next=1
+for a in "${args[@]:$i}"; do
+    if [ "$cmd_next" = 1 ] && [ "$sock" = 0 ]; then
+        case "$a" in kill-ser | kill-serv | kill-serve | kill-server)
+            echo "squad: -L / -S の無い tmux kill-server は止めています。squad の全セッションが落ちます。" >&2
+            echo "squad: 検証用の tmux は 'tmux -L <名前> ...' で別サーバーにし、止めるときも -L を付けてください。" >&2
+            exit 1
+            ;;
+        esac
+    fi
+    case "$a" in ';' | '\;') cmd_next=1 ;; *) cmd_next=0 ;; esac
+done
+
+PATH="$(printf '%s' "$PATH" | tr ':' '\n' | grep -vxF "$self_dir" | paste -sd:)" exec tmux "$@"
