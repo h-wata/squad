@@ -536,7 +536,9 @@ launch_in_window() {
         exit 1
     }
     LAUNCH_FILES+=("$f")
-    printf '%s\n%s\n' 'command rm -f -- "${BASH_SOURCE[0]}"' "$2" >"$f" || {
+    # bin/tmux-guard を PATH の先頭に置き、-L / -S の無い tmux kill-server を止める (中身はそのスクリプト参照)
+    printf '%s\n%s\n%s\n' 'command rm -f -- "${BASH_SOURCE[0]}"' \
+        "export PATH=$(printf '%q' "$SCRIPT_DIR/bin/tmux-guard"):\"\$PATH\"" "$2" >"$f" || {
         echo "エラー: 起動用ファイル $f を書けませんでした" >&2
         exit 1
     }

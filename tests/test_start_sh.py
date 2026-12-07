@@ -731,9 +731,12 @@ def test_launch_lines_are_short_for_every_agent_kind(tmp_path: Path) -> None:
         assert f.parent == launch_dir, line
         # claude-local の ANTHROPIC_AUTH_TOKEN が入るので本人だけが読める
         assert f.stat().st_mode & 0o777 == 0o600, window
-        # 中身は元の起動行そのもの (4KB を超えるものがあるからファイルに逃がしている)。
+        # 次に tmux-guard を PATH の先頭に置く (-L / -S の無い kill-server を止める)
+        lines = f.read_text().splitlines()
+        assert lines[1] == f'export PATH={tmp_path / "squad-root" / "bin" / "tmux-guard"}:"$PATH"', window
+        # その後は元の起動行そのもの (4KB を超えるものがあるからファイルに逃がしている)。
         # トークンを読む行は先頭にトークンファイルの確認が付く (SQUAD-341)
-        assert f.read_text().splitlines()[1].startswith(('cd ', 'if [ ! -r ')), window
+        assert lines[2].startswith(('cd ', 'if [ ! -r ')), window
 
 
 def test_dispatcher_launch_with_token_uses_dedicated_config_dir(tmp_path: Path) -> None:
