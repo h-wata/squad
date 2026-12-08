@@ -1,0 +1,313 @@
+diff --git a/src/kioku_mesh/memory/local_index.py b/src/kioku_mesh/memory/local_index.py
+index 2dc6f66..eedda9f 100644
+--- a/src/kioku_mesh/memory/local_index.py
++++ b/src/kioku_mesh/memory/local_index.py
+@@ -274,6 +274,44 @@ def _escape_like(term: str) -> str:
+     return term
+ 
+ 
++def _is_indexable(obs: Observation) -> bool:
++    """Return True when ``obs`` has the field types the index tables can bind.
++
++    ``Observation.from_json`` does not validate types (issue 106), so a payload
++    from a peer may carry e.g. a list ``subject``. One such row must not abort a
++    whole rebuild / repair transaction.
++    """
++
++    def _str_or_none(v: object) -> bool:
++        return v is None or isinstance(v, str)
++
++    return (
++        isinstance(obs.observation_id, str)
++        and isinstance(obs.content, str)
++        and _str_or_none(obs.project)
++        and isinstance(obs.created_at, str)
++        and isinstance(obs.memory_type, str)
++        and isinstance(obs.importance, int)
++        and not isinstance(obs.importance, bool)
++        and _str_or_none(obs.subject)
++        and _str_or_none(obs.summary)
++        and _str_or_none(obs.expires_at)
++        and (obs.tags is None or (isinstance(obs.tags, list) and all(isinstance(t, str) for t in obs.tags)))
++    )
++
++
++def _drop_unindexable(obs_list: Sequence[Observation]) -> list[Observation]:
++    kept = []
++    for obs in obs_list:
++        if _is_indexable(obs):
++            kept.append(obs)
++        else:
++            log.warning(
++                'LocalIndex skip observation with invalid field types: %r', getattr(obs, 'observation_id', None)
++            )
++    return kept
++
++
+ def _validate_search_mode(search_mode: str) -> str:
+     if search_mode not in SEARCH_MODES:
+         raise ValueError(f"search_mode must be one of 'and', 'or', 'and_or', got {search_mode!r}")
+@@ -298,13 +336,15 @@ class _QueryPlan:
+     fts_or_order: str
+ 
+ 
+-def _plan_query(query: str, *, cursor_observation_id: str, fts_cap: str) -> _QueryPlan:
++def _plan_query(query: str, *, cursor_observation_id: str, fts_cap: str, include_deleted: bool = False) -> _QueryPlan:
+     """Decide the FTS/LIKE term split and the ranking keys for ``query``."""
+     # ADR-0021: 3-stage query fallback. Split multi-term queries into
+     # AND semantics; trigram cannot match terms shorter than 3 chars, so
+     # those terms are added as payload_json LIKE filters.
+     query_terms = query.split()
+-    if fts_cap == _FTS_CAP_LIKE:
++    # obs_fts holds live rows only (deleted / shadowed rows are removed), so a
++    # query that must also see hidden rows has to go through LIKE (A-B18).
++    if fts_cap == _FTS_CAP_LIKE or include_deleted:
+         fts_terms: list[str] = []
+         like_terms = query_terms
+     else:
+@@ -347,6 +387,30 @@ def _plan_query(query: str, *, cursor_observation_id: str, fts_cap: str) -> _Que
+ # (Issue #339). Unfiltered searches already skip such rows at decode time.
+ _SAFE_PAYLOAD_SQL = "CASE WHEN json_valid(payload_json) THEN payload_json ELSE '{}' END"
+ 
++# Issue 348 (A-B13/A-B14): the LIKE path matches the same fields the FTS table
++# indexes (content / subject / summary / tags / project) instead of the whole
++# payload_json, so JSON key names, host names, UUIDs and timestamps never hit.
++# ``km_lower`` is a Python ``str.lower`` registered on the connection (SQLite's
++# own ``LOWER`` only folds ASCII), so it agrees with the lowered query term.
++_LIKE_HAYSTACK_SQL = (
++    'km_lower(COALESCE(json_extract(' + _SAFE_PAYLOAD_SQL + ", '$.content'), '') || ' ' || "
++    "COALESCE(subject, '') || ' ' || COALESCE(summary, '') || ' ' || "
++    "COALESCE((SELECT group_concat(value, ' ') FROM json_each(" + _SAFE_PAYLOAD_SQL + ", '$.tags')), '') || ' ' || "
++    "COALESCE(project, ''))"
++)
++_LIKE_TERM_SQL = _LIKE_HAYSTACK_SQL + " LIKE ? ESCAPE '\\'"
++
++
++def _km_lower(value: object) -> object:
++    return value.lower() if isinstance(value, str) else value
++
++
++def _register_functions(conn: sqlite3.Connection) -> None:
++    try:
++        conn.create_function('km_lower', 1, _km_lower, deterministic=True)
++    except (sqlite3.Error, AttributeError) as e:  # pragma: no cover - defensive
++        log.warning('LocalIndex could not register km_lower: %s', e)
++
+ 
+ def _append_visibility_filters(
+     where: list[str],
+@@ -548,7 +612,7 @@ def _append_time_filters(
+         # Strict-tuple cursor for bulk-delete pagination (#66): exclude
+         # the boundary row itself so iteration walks past timestamp
+         # ties even when their count exceeds ``limit``.
+-        where.append('(created_at < ? OR (created_at = ? AND observation_id < ?))')
++        where.append('(created_at < ? OR (created_at = ? AND o.observation_id < ?))')
+         params.extend([until_iso, until_iso, cursor_observation_id])
+     elif until_iso:
+         where.append('created_at <= ?')
+@@ -629,7 +693,7 @@ def _build_and_mode_sql(
+     (it only needs to add the FTS terms on top).
+     """
+     for term in plan.like_terms:
+-        where.append("LOWER(payload_json) LIKE ? ESCAPE '\\'")
++        where.append(_LIKE_TERM_SQL)
+         params.append(f'%{_escape_like(term.lower())}%')
+ 
+     if plan.use_fts:
+@@ -655,7 +719,7 @@ def _build_and_mode_sql(
+         )
+         return sql, [match_expr, *params, max(1, limit)]
+ 
+-    sql = 'SELECT payload_json FROM obs_index'
++    sql = 'SELECT payload_json FROM obs_index o'
+     if where:
+         sql += ' WHERE ' + ' AND '.join(where)
+     # ``observation_id`` is the PRIMARY KEY, so adding it as a secondary
+@@ -673,7 +737,7 @@ def _build_or_mode_sql(
+     limit: int,
+ ) -> tuple[str, list[object]]:
+     """Build the OR-mode query: query terms OR-ed, base filters still AND-ed."""
+-    like_or_preds: list[str] = ["LOWER(payload_json) LIKE ? ESCAPE '\\'" for _ in plan.like_terms]
++    like_or_preds: list[str] = [_LIKE_TERM_SQL for _ in plan.like_terms]
+     like_or_params: list[object] = [f'%{_escape_like(t.lower())}%' for t in plan.like_terms]
+ 
+     if plan.use_fts:
+@@ -711,7 +775,7 @@ def _build_or_mode_sql(
+     else:
+         # No query terms: recency search (same as 'and' with empty query).
+         combined_where = (' WHERE ' + ' AND '.join(where)) if where else ''
+-    sql = 'SELECT payload_json FROM obs_index'
++    sql = 'SELECT payload_json FROM obs_index o'
+     sql += combined_where
+     sql += f' ORDER BY {plan.imp_plain}created_at DESC, observation_id DESC LIMIT ?'
+     return sql, [*params, *like_or_params, max(1, limit)]
+@@ -735,9 +799,9 @@ def _build_like_fallback_sql(
+         like_where = [*where]
+         like_params: list[object] = [*params]
+         for term in plan.fts_terms:
+-            like_where.append("LOWER(payload_json) LIKE ? ESCAPE '\\'")
++            like_where.append(_LIKE_TERM_SQL)
+             like_params.append(f'%{_escape_like(term.lower())}%')
+-        like_sql = 'SELECT payload_json FROM obs_index'
++        like_sql = 'SELECT payload_json FROM obs_index o'
+         if like_where:
+             like_sql += ' WHERE ' + ' AND '.join(like_where)
+         like_sql += f' ORDER BY {plan.imp_plain}created_at DESC, observation_id DESC LIMIT ?'
+@@ -746,9 +810,9 @@ def _build_like_fallback_sql(
+ 
+     # 'or' fallback: all terms become OR LIKE.
+     all_or_terms = [*plan.fts_terms, *plan.like_terms]
+-    or_fallback_preds = ["LOWER(payload_json) LIKE ? ESCAPE '\\'" for _ in all_or_terms]
++    or_fallback_preds = [_LIKE_TERM_SQL for _ in all_or_terms]
+     or_fallback_p: list[object] = [f'%{_escape_like(t.lower())}%' for t in all_or_terms]
+-    like_sql = 'SELECT payload_json FROM obs_index'
++    like_sql = 'SELECT payload_json FROM obs_index o'
+     if where and or_fallback_preds:
+         like_sql += ' WHERE ' + ' AND '.join(where) + ' AND (' + ' OR '.join(or_fallback_preds) + ')'
+     elif where:
+@@ -987,6 +1051,8 @@ class LocalIndex:
+                     log.warning('LocalIndex open failed (%s); falling back to disabled: %s', path, e)
+                     disabled = True
+ 
++        if conn is not None:
++            _register_functions(conn)
+         self._db_path = path
+         self._disabled = disabled
+         self._conn: sqlite3.Connection | None = conn
+@@ -1106,6 +1172,15 @@ class LocalIndex:
+                 except sqlite3.Error as rollback_err:
+                     log.warning('LocalIndex.upsert rollback failed for %s: %s', obs.observation_id, rollback_err)
+                 log.warning('LocalIndex.upsert failed for %s: %s', obs.observation_id, e)
++            except Exception:
++                # A-B07: a non-sqlite error (e.g. TypeError from a payload with a
++                # non-list ``tags``) must not leave the INSERT uncommitted on the
++                # shared connection for the next commit to flush.
++                try:
++                    self._conn.rollback()
++                except sqlite3.Error as rollback_err:
++                    log.warning('LocalIndex.upsert rollback failed for %s: %s', obs.observation_id, rollback_err)
++                raise
+ 
+     def mark_deleted(self, observation_id: str, deleted_at: str) -> None:
+         """Stamp ``deleted_at`` on the row matching ``observation_id``.
+@@ -1245,6 +1320,8 @@ class LocalIndex:
+         if self._disabled or self._conn is None:
+             return []
+         search_mode = _validate_search_mode(search_mode)
++        # A-B19: every mode treats limit <= 0 like the SQL builders do (at least 1).
++        limit = max(1, limit)
+         if search_mode == 'and_or':
+             return self._search_and_or(
+                 limit=limit,
+@@ -1290,7 +1367,12 @@ class LocalIndex:
+             cursor_observation_id=cursor_observation_id,
+         )
+ 
+-        plan = _plan_query(query, cursor_observation_id=cursor_observation_id, fts_cap=self._fts_cap)
++        plan = _plan_query(
++            query,
++            cursor_observation_id=cursor_observation_id,
++            fts_cap=self._fts_cap,
++            include_deleted=include_deleted,
++        )
+         if search_mode == 'and':
+             sql, rows_params = _build_and_mode_sql(plan, where, params, limit)
+         else:  # search_mode == 'or'
+@@ -1769,6 +1851,7 @@ class LocalIndex:
+         mark_missing_shadowed=False (raw.db path): such rows are physically
+         deleted because raw.db is the SoT and their absence means they are gone.
+         """
++        obs_list = _drop_unindexable(obs_list)
+         added = 0
+         marked_deleted = 0
+         shadowed = 0
+@@ -2030,6 +2113,7 @@ class LocalIndex:
+         duration_ms: int,
+     ) -> None:
+         """Apply a completed scan and its success metadata in one transaction."""
++        obs_list = _drop_unindexable(obs_list)
+         with self._lock:
+             if self._conn is None:  # closed concurrently
+                 return
+diff --git a/tests/test_local_index.py b/tests/test_local_index.py
+index 7d5dc27..5941ea4 100644
+--- a/tests/test_local_index.py
++++ b/tests/test_local_index.py
+@@ -4167,3 +4167,77 @@ def test_r5_backfill_does_not_create_cycle(tmp_path: Path) -> None:
+         assert links.count(None) >= 1
+     finally:
+         idx.close()
++
++
++# ---------------------------------------------------------------------------
++# Issue 348 regressions (A-B06 .. A-B19)
++# ---------------------------------------------------------------------------
++
++
++def _idx(tmp_path: Path) -> LocalIndex:
++    return LocalIndex(tmp_path / 'i348.db')
++
++
++def test_rebuild_skips_obs_with_invalid_field_types(tmp_path: Path) -> None:
++    idx = _idx(tmp_path)
++    good = _mk_obs('good content')
++    bad = _mk_obs('bad content')
++    bad.subject = ['a']  # type: ignore[assignment]
++    stats = idx.rebuild_from_raw_records(iter([good, bad]), iter([]))
++    assert stats.added == 1
++    assert idx.find_by_id(good.observation_id) is not None
++    assert idx.find_by_id(bad.observation_id) is None
++
++
++def test_upsert_rolls_back_on_non_sqlite_error(tmp_path: Path) -> None:
++    idx = _idx(tmp_path)
++    obs = _mk_obs('x')
++    obs.tags = 5  # type: ignore[assignment]
++    with pytest.raises(TypeError):
++        idx.upsert(obs)
++    assert idx._conn is not None
++    assert not idx._conn.in_transaction
++    assert idx.find_by_id(obs.observation_id) is None
++
++
++def test_short_like_term_does_not_match_payload_keys(tmp_path: Path) -> None:
++    idx = _idx(tmp_path)
++    idx.upsert(_mk_obs('nothing relevant here'))
++    for term in ('id', 'pc', 'zz'):
++        assert idx.search(query=term) == []
++    assert len(idx.search(query='no')) == 1
++
++
++def test_like_term_matches_non_ascii_case_insensitively(tmp_path: Path) -> None:
++    idx = _idx(tmp_path)
++    idx.upsert(_mk_obs('Ünï ÄÖ text'))
++    assert len(idx.search(query='Ä')) == 1
++    assert len(idx.search(query='ä')) == 1
++
++
++def test_cursor_with_fts_term_uses_fts_path(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
++    import logging
++
++    idx = _idx(tmp_path)
++    idx.upsert(_mk_obs('hello world'))
++    with caplog.at_level(logging.DEBUG):
++        res = idx.search(query='hello', until_iso='9999', cursor_observation_id='zzzz')
++    assert len(res) == 1
++    assert 'falling back to LIKE' not in caplog.text
++
++
++def test_include_deleted_finds_deleted_row_by_long_term(tmp_path: Path) -> None:
++    idx = _idx(tmp_path)
++    obs = _mk_obs('hello world')
++    idx.upsert(obs)
++    idx.mark_deleted(obs.observation_id, '2030-01-01T00:00:00.000000Z')
++    assert idx.search(query='hello') == []
++    assert len(idx.search(query='hello', include_deleted=True)) == 1
++
++
++@pytest.mark.parametrize('limit', [0, -1])
++def test_non_positive_limit_is_consistent_across_modes(tmp_path: Path, limit: int) -> None:
++    idx = _idx(tmp_path)
++    idx.upsert(_mk_obs('hello world'))
++    counts = {m: len(idx.search(query='hello', limit=limit, search_mode=m)) for m in ('and', 'or', 'and_or')}
++    assert len(set(counts.values())) == 1, counts

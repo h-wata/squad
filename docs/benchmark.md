@@ -120,3 +120,22 @@ python3 scripts/eval_trajectory.py --backfill
 # cron (毎週月曜 09:00)
 0 9 * * 1 cd /home/gisen/work/squad && python3 scripts/eval_trajectory.py --backfill >> /tmp/eval_backfill.log 2>&1
 ```
+
+## レビューの指示が回帰を拾えるかを測る
+
+agent や skill の指示が実際に効いているかは、`scripts/eval_review.py` で測る (#159)。決まりを足したり要約したり
+する前後で流し、拾えた数が下がっていないことを確かめる。
+
+```bash
+python3 scripts/eval_review.py --instructions .claude/agents/code-quality-reviewer.md --delivery system \
+    --source ~/work/kioku-mesh --repeat 2 --out /tmp/eval-cqr
+```
+
+- case は `tests/fixtures/review_eval/cases.json`。回帰を含む patch と、含まない対照の patch がある。
+  case を足すときは、patch、Issue の本文、回帰の指摘に当たる `finding_regex` (1 行の中で全部当たる) を書く。
+- `--delivery` は指示の渡し方。`system` は subagent の定義の本文と同じ位置、`user` はユーザーの発言、
+  `skill` は `/<name>` で呼ばせる形。#157 では `system` が 0/10、`user` が 3/10 だった。
+- 対照の case で当たった行は表示されるが、「問題ない」と書いた行にも当たる。誤った指摘かは読んで確かめる。
+- 1 通りあたり 10 本でも、3/10 と 0/10 は偶然を否定できない。差の読み方は上の「差の判定ルール」に従う。
+- レビュアーは、手元の Claude Code の設定 (`~/.claude` の CLAUDE.md や plugin) を読み込む。比べる 2 通りは
+  同じ設定で流す。
