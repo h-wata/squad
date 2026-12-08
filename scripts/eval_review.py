@@ -145,7 +145,7 @@ def main() -> int:
     cases = json.loads(args.cases.read_text(encoding='utf-8'))
     jobs = [(c, rep) for rep in range(1, args.repeat + 1) for c in cases]
     with ThreadPoolExecutor(args.jobs) as ex:
-        rows = list(ex.map(lambda j: review(*j, args, args.out), jobs))
+        rows = list(ex.map(lambda j: review(j[0], j[1], args, args.out), jobs))
     with (args.out / 'results.jsonl').open('w', encoding='utf-8') as f:
         f.writelines(json.dumps(r, ensure_ascii=False) + '\n' for r in rows)
     reg = [r for r in rows if r['regression']]
