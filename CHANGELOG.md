@@ -4,6 +4,10 @@
 
 ### Added
 
+- `.claude/skills/pstack-thermo-nuclear-review/`: pstack-claude の thermo-nuclear-review (MIT、commit
+  c2463a4db9f83c3f19660ad0c946f5a73ec50fbc) を原文のまま同梱し、cross-review の手順でレビュアー自身が呼ぶ
+  段を足した (#157)。回帰を含む差分 10 本で、今の手順 (code-quality-reviewer の subagent) は 0 本、
+  本家の文面をユーザーの発言として渡す形は 3 本で回帰を拾った。対照の差分ではどちらも誤った指摘はなかった。
 - エージェント向けの文章に書かれていた決まりを検査に移した。`check_report_yaml.py` の項目 6 (report の列挙値・
   summary の行数・details_path)、watchd の承認保留と worker の deny の同期テスト (ADR 0010)、エージェント向け
   Markdown の古いパス・旧レイアウト・見えない skill を見つけるテスト、category 表と語彙の一致テスト。
