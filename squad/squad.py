@@ -30,6 +30,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+from types import ModuleType
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -483,9 +484,9 @@ def cmd_notify_pull(args: argparse.Namespace, cfg: dict) -> int:
     except QueueUnreadableError as e:
         return _unreadable(nq, e)
     if args.priority:
-        events = [e for e in events if e['priority'] == args.priority]
-    for e in events:
-        print(json.dumps(e, ensure_ascii=False))
+        events = [ev for ev in events if ev['priority'] == args.priority]
+    for ev in events:
+        print(json.dumps(ev, ensure_ascii=False))
     if args.health:
         print(json.dumps(nq.read_health(), ensure_ascii=False))
     return 0
@@ -506,7 +507,7 @@ def cmd_notify_ack(args: argparse.Namespace, cfg: dict) -> int:
     return 0 if ok else 1
 
 
-def _graph_paths(args: argparse.Namespace) -> tuple[object, Path, Path]:
+def _graph_paths(args: argparse.Namespace) -> tuple[ModuleType, Path, Path]:
     """Graph モジュールと (queue_dir, db_path)。PyYAML が無ければ ImportError を上げる."""
     import graph  # noqa: PLC0415 (PyYAML 依存を graph サブコマンドに閉じ込める)
 
@@ -610,13 +611,13 @@ def main(argv: list[str] | None = None) -> int:
     p_ledger = sub.add_parser('ledger', help='report 配達 ledger (sqlite3) の手動操作 (デバッグ用)')
     ledger_sub = p_ledger.add_subparsers(dest='ledger_cmd', required=True)
     for name, func, extra in (
-        ('claim', cmd_ledger_claim, (('project', {}), ('report_id', {}), ('path', {}), ('sha', {}))),
-        ('commit', cmd_ledger_commit, (('project', {}), ('report_id', {}), ('token', {}))),
-        ('fail', cmd_ledger_fail, (('project', {}), ('report_id', {}), ('token', {}))),
+        ('claim', cmd_ledger_claim, ('project', 'report_id', 'path', 'sha')),
+        ('commit', cmd_ledger_commit, ('project', 'report_id', 'token')),
+        ('fail', cmd_ledger_fail, ('project', 'report_id', 'token')),
     ):
         p = ledger_sub.add_parser(name)
-        for arg_name, kwargs in extra:
-            p.add_argument(arg_name, **kwargs)
+        for arg_name in extra:
+            p.add_argument(arg_name)
         p.add_argument('--ledger-file', help=f'ledger DB path (既定: {DEFAULT_LEDGER_PATH})')
         p.set_defaults(func=func)
 

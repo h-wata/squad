@@ -57,7 +57,7 @@ def load_bench_records(path: Path) -> list[dict]:
     同じ trial を 2 回数えると trials・成功率・中央値がずれる。別の task に同じ trial 番号を
     付けていたら、後のものを採って stderr に出す (測り直しは同じ task なので黙って置き換える).
     """
-    latest: dict[tuple[str, str, str], dict] = {}
+    latest: dict[tuple[str, ...], dict] = {}
     for line in path.read_text(encoding='utf-8').splitlines():
         try:
             rec = json.loads(line)
@@ -164,7 +164,7 @@ def render(
         cells = [_median([r.get(c) for r in rs]) for c in COLUMNS]
         row = f'| {suite} | {config} | {len(rs)} | {ok}/{len(rs)} | ' + ' | '.join(cells) + f' | {dup} |'
         # attribution が exact 以外 (時間窓の fallback で別 session を拾いうる) は中央値に入れない
-        exact = [evals[r['project'], r['task_id']] for r in rs if _is_exact(evals, r)]
+        exact = [evals[r['project'], r['task_id']] for r in rs if _is_exact(evals, r)] if evals else []
         for c in extra:
             row += f' {_median([e.get(c) for e in exact])} |'
         row += f' {_spread([r.get("wall_clock_sec") for r in rs])} | {_spread([_token_total(r) for r in rs])} |'

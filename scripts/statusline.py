@@ -75,8 +75,8 @@ def current_task(worker: str, session: str) -> str:
 
 def parse(data: object) -> dict:
     data = data if isinstance(data, dict) else {}
-    model = data.get('model') if isinstance(data.get('model'), dict) else {}
-    cw = data.get('context_window') if isinstance(data.get('context_window'), dict) else {}
+    model = m if isinstance(m := data.get('model'), dict) else {}
+    cw = c if isinstance(c := data.get('context_window'), dict) else {}
     pct = cw.get('used_percentage')
     return {
         'model': model.get('display_name') or model.get('id') or None,

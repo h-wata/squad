@@ -39,3 +39,9 @@ line-ending = "lf"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.mypy]
+# 型注釈 (ruff の ANN で書かせている) が実体と合っているかを検査する (#160)。
+# 版は CI (.github/workflows/ci.yml) と pre-commit (.pre-commit-config.yaml) で揃える。
+files = ["squad", "scripts"]
+ignore_missing_imports = true

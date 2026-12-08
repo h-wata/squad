@@ -16,3 +16,10 @@ repos:
     hooks:
       - id: ruff
       - id: ruff-format
+  - repo: https://github.com/pre-commit/mirrors-mypy
+    rev: v2.4.1
+    hooks:
+      - id: mypy
+        # 対象は pyproject.toml の [tool.mypy] files。変更ファイルだけ渡すと import 先を追えないため全体を見る
+        args: []
+        pass_filenames: false

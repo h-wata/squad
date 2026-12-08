@@ -42,20 +42,23 @@ jobs:
         run: git ls-files -z '*.sh' | xargs -0 shellcheck --severity=warning
 
   python:
-    name: pytest + ruff
+    name: pytest + ruff + mypy
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: install ruff + pytest
+      - name: install ruff + pytest + mypy
         # PR #40 (check_dashboard_update.py) / #41 (check_task_yaml.py) が import yaml する
         # スクリプトを追加したが、ここに PyYAML が無く CI が落ちていた (SQUAD-269)
-        run: pip install ruff pytest pyyaml
+        run: pip install ruff pytest pyyaml mypy==2.4.1
       - name: pytest (watchd / report ledger)
         run: python3 -m pytest tests/ -q
       - name: ruff check
         run: ruff check .
       - name: ruff format --check
         run: ruff format --check .
+      - name: mypy (型注釈の検査, #160)
+        # 対象と設定は pyproject.toml の [tool.mypy]
+        run: mypy
