@@ -25,3 +25,6 @@ even-terminal-*.log
 # metrics/task_costs.jsonl は手で計測して選んで commit するので追跡のまま
 metrics/task_evals.jsonl
 mutants/
+
+# uv run が作る空の lock。依存は持たないので commit しない
+uv.lock
