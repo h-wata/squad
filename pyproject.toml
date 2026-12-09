@@ -45,3 +45,9 @@ testpaths = ["tests"]
 # 版は CI (.github/workflows/ci.yml) と pre-commit (.pre-commit-config.yaml) で揃える。
 files = ["squad", "scripts"]
 ignore_missing_imports = true
+
+# mutation テスト (Issue #161)。依存には入れず手で流す (手順は docs/benchmark.md)
+[tool.mutmut]
+source_paths = ["squad/watchd.py"]
+also_copy = ["squad/", "tests/", "bin/", "scripts/", "config/", "instructions/", "docs/"]
+pytest_add_cli_args_test_selection = ["tests/test_watchd.py", "tests/test_watchd_breaks.py", "tests/test_watchd_dispatcher_breaks.py"]

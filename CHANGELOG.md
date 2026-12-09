@@ -11,6 +11,8 @@
 - CI と pre-commit に mypy (2.4.1) を入れ、`squad/` と `scripts/` の型注釈が実体と合っているかを検査するようにした
   (#160)。設定は `pyproject.toml` の `[tool.mypy]`。既存の 59 件のエラーは注釈か書き方を直して 0 件にした
   (除外したファイルはない)。`squad web` のサーバーは属性を宣言した `Server` クラスになった。
+- `squad/watchd.py` に mutmut で mutation テストを当てる手順を docs/benchmark.md に書き、生き残った変異のうち
+  停止検知と予算超過の通知にかかわるものを落とすテストを足した (#161)。CI には入れず、手で流す。
 - エージェント向けの文章に書かれていた決まりを検査に移した。`check_report_yaml.py` の項目 6 (report の列挙値・
   summary の行数・details_path)、watchd の承認保留と worker の deny の同期テスト (ADR 0010)、エージェント向け
   Markdown の古いパス・旧レイアウト・見えない skill を見つけるテスト、category 表と語彙の一致テスト。

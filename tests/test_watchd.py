@@ -2684,3 +2684,98 @@ class TestArchiveTaskOnDeliver:
         assert len(queued(w2)) == 1  # 配達済みの review を再通知しない (1 件は最初の配達分)
         assert not [e for e in w2.nq.unacked() if '停止' in e['message']]
         assert not (d / 'tasks' / 'worker4.yaml').exists()  # 退避を戻さない
+
+
+class TestStallAndBudgetEventFields:
+    """mutation テストで生き残った変異を落とす (#161).
+
+    既存のテストは通知の本文だけを見ていて、source・project・dedupe_key や、worker 1 以外の検知、
+    境界の値を確かめていなかった。
+    """
+
+    @staticmethod
+    def _stall_events(w: Watcher) -> list[dict]:
+        return [e for e in w.nq.unacked() if e['source'] == 'stall']
+
+    @pytest.mark.parametrize('n', [1, 2, 3, 4])
+    def test_stall_event_names_worker_project_and_task(self, watcher: tuple[Watcher, Path], n: int) -> None:
+        w, queue = watcher
+        d = make_project(queue, 'pj', session='testsess')
+        (d / 'tasks' / f'worker{n}.yaml').write_text('task_id: T1\n')
+        w.cfg.stall_cycles = 1
+        w.refresh_owned_projects()
+        w.tmux.captures[f'{w.cfg.session}:w{n}'] = ['idle screen']
+        w.check_workers()
+        w.check_workers()
+        [e] = self._stall_events(w)
+        assert (e['project'], e['priority'], e['dedupe_key']) == ('pj', 'low', f'stall:pj:{n}:T1')
+        assert f'約{w.cfg.interval * w.cfg.stall_cycles}s' in e['message']
+
+    def test_stall_renotifies_only_after_resume_cycles_of_activity(self, watcher: tuple[Watcher, Path]) -> None:
+        w, queue = watcher
+        d = make_project(queue, 'pj', session='testsess')
+        (d / 'tasks' / 'worker1.yaml').write_text('task_id: T1\n')
+        w.cfg.stall_cycles = 1
+        w.cfg.stall_resume_cycles = 2
+        w.refresh_owned_projects()
+        pane = f'{w.cfg.session}:w1'
+
+        def run(*screens: str) -> int:
+            for s in screens:
+                w.tmux.captures[pane] = [s]
+                w.check_workers()
+            events = self._stall_events(w)
+            for e in events:
+                w.nq.ack(e['event_id'])
+            return len(events)
+
+        assert run('a', 'a') == 1  # 停止を 1 回通報
+        assert run('b', 'b', 'b') == 0  # 動いたのは 1 サイクルだけ: 再通報しない
+        assert run('c', 'd', 'd', 'd') == 1  # 2 サイクル動いた後の停止は再通報する
+
+    @staticmethod
+    def _budget_events(w: Watcher) -> list[dict]:
+        return [e for e in w.nq.unacked() if '[BUDGET' in e['message']]
+
+    @staticmethod
+    def _task(d: Path, seconds_ago: float, budget: int, fmt: str = '%Y-%m-%dT%H:%M:%S+00:00') -> None:
+        created = time.strftime(fmt, time.gmtime(time.time() - seconds_ago))
+        (d / 'tasks' / 'worker1.yaml').write_text(
+            f'task_id: T1\ncreated_at: "{created}"\nmax_wall_clock_min: {budget}\n'
+        )
+
+    @pytest.mark.parametrize(
+        ('seconds_ago', 'budget', 'fmt', 'notified'),
+        [
+            (30 * 60 + 5, 30, '%Y-%m-%dT%H:%M:%S+00:00', True),  # ちょうど予算の分数で通知する
+            (29 * 60 + 5, 30, '%Y-%m-%dT%H:%M:%S+00:00', False),
+            (2 * 60 + 5, 1, '%Y-%m-%dT%H:%M:%S+00:00', True),  # 予算 1 分も有効
+            (45 * 60, 30, '%Y-%m-%dT%H:%M:%SZ', True),  # 末尾 Z の UTC も読む
+            (100 * 60, 61, '%Y-%m-%dT%H:%M:%S+00:00', True),  # 分は 60 秒で数える
+        ],
+    )
+    def test_budget_boundaries(
+        self, watcher: tuple[Watcher, Path], seconds_ago: float, budget: int, fmt: str, notified: bool
+    ) -> None:
+        w, queue = watcher
+        d = make_project(queue, 'pj', session='testsess')
+        self._task(d, seconds_ago, budget, fmt)
+        w.refresh_owned_projects()
+        w.check_workers()
+        events = self._budget_events(w)
+        assert len(events) == int(notified)
+        if notified:
+            e = events[0]
+            assert (e['project'], e['source'], e['dedupe_key']) == ('pj', 'budget', 'budget:pj:1:T1')
+            assert '[BUDGET project=pj worker=1 task_id=T1]' in e['message']
+
+    def test_budget_falls_back_to_task_file_mtime(self, watcher: tuple[Watcher, Path]) -> None:
+        w, queue = watcher
+        d = make_project(queue, 'pj', session='testsess')
+        task = d / 'tasks' / 'worker1.yaml'
+        task.write_text('task_id: T1\nmax_wall_clock_min: 30\n')
+        old = time.time() - 45 * 60
+        os.utime(task, (old, old))
+        w.refresh_owned_projects()
+        w.check_workers()
+        assert len(self._budget_events(w)) == 1
