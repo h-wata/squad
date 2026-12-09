@@ -46,6 +46,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from typing import Any
 import zlib
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -1036,7 +1037,7 @@ class Watcher:
             else:
                 self._archive_warned.discard(key)
 
-    def _find_archived_inode(self, row: dict[str, object]) -> Path | None:
+    def _find_archived_inode(self, row: dict[str, Any]) -> Path | None:
         """退避した inode を持つファイルを退避先から探す (ledger に dest を書けなかったときも見つける)."""
         archive = self.cfg.projects_dir / str(row['project']) / 'tasks' / 'archive'
         stem = globmod.escape(f'worker{row["worker"]}_{ARCHIVE_NAME_UNSAFE_RE.sub("_", str(row["task_id"]))}')
@@ -1053,7 +1054,7 @@ class Watcher:
                 continue
         return None
 
-    def _verify_archived_task(self, row: dict[str, object]) -> str:
+    def _verify_archived_task(self, row: dict[str, Any]) -> str:
         """退避先への遅い書込みを見つけたら tasks/ へ戻す.
 
         Returns:
@@ -1330,7 +1331,7 @@ class Watcher:
                 except OSError:
                     task_meta = {}
             task_id = task_meta.get('task_id', '')
-            if pending and task_id and self._archived_report_delivered(task_path, n, project, task_id):
+            if pending and task_path and task_id and self._archived_report_delivered(task_path, n, project, task_id):
                 self.log(f'Worker{n}: task {task_id} は archive 済み report で配達済み -> stall 対象外')
                 pending = False
 
@@ -1742,7 +1743,7 @@ class Watcher:
         self.sleep(BREAK_CLEAR_WAIT)
         sent = self._send_line(pane, resume_text(task_id, task_path, brief))
         cur = self._load_worker_state(n)
-        prev = cur.get('break') if isinstance(cur.get('break'), dict) else {}
+        prev = b if isinstance(b := cur.get('break'), dict) else {}
         brk = self._update_break(
             n,
             {
@@ -1831,7 +1832,7 @@ class Watcher:
             return
         if self.mono() < self._disp_retry_at:
             return
-        brk = state.get('break') if isinstance(state.get('break'), dict) else {}
+        brk = b if isinstance(b := state.get('break'), dict) else {}
         last = _parse_iso(brk.get('last_break_at'))
         if last is not None and self.wall() - last < BREAK_COOLDOWN_SECONDS:
             return
@@ -1889,7 +1890,7 @@ class Watcher:
         at = datetime.fromtimestamp(self.wall(), timezone.utc).isoformat(timespec='seconds')
 
         def fn(data: dict) -> None:
-            prev = data.get('break') if isinstance(data.get('break'), dict) else {}
+            prev = b if isinstance(b := data.get('break'), dict) else {}
             data['break'] = {**prev, 'break_count': (prev.get('break_count') or 0) + 1, 'last_break_at': at}
 
         self._update_dispatcher_state(fn)

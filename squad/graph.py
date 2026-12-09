@@ -251,8 +251,8 @@ def collect(
         pr_urls: dict[str, str] = {}  # intent id -> context.pr_url
         link_refs: dict[str, list[str]] = {}  # intent id -> 元の task を指す context の値 (文字列)
         for path in sorted((pj_dir / 'tasks').rglob('*.yaml')):
-            data = _load(path)
-            task_id = _s(data.get('task_id')).strip() if data else ''
+            data = _load(path) or {}
+            task_id = _s(data.get('task_id')).strip()
             if not task_id:
                 continue
             mtime = path.stat().st_mtime
@@ -279,7 +279,7 @@ def collect(
                 replan_reason=_s(data.get('replan_reason')),
                 description=_s(data.get('description'))[:4000],
             )
-            context = data.get('context') if isinstance(data.get('context'), dict) else {}
+            context = c if isinstance(c := data.get('context'), dict) else {}
             if nodes[intent]['ref'] == str(path):  # 採用された方のファイルの parent_issue を使う
                 issues[intent] = (task_id, _s(context.get('parent_issue')).strip())
                 pr_urls[intent] = _s(context.get('pr_url')).strip().rstrip('/')
@@ -300,8 +300,8 @@ def collect(
                 mtime = path.stat().st_mtime
             except OSError:
                 continue
-            data = _load(path)
-            if not data or not _s(data.get('task_id')).strip():
+            data = _load(path) or {}
+            if not _s(data.get('task_id')).strip():
                 continue
             intent = f'intent:{project}/{_s(data["task_id"]).strip()}'
             at = _epoch(data.get('completed_at')) or mtime
@@ -542,7 +542,7 @@ def collect_instructions(queue_dir: Path) -> list[tuple[str, ...]]:
 
     session はファイルの中身でなくディレクトリ名を正とする。読めない・形が違うものは索引しない。
     """
-    out = []
+    out: list[tuple[str, ...]] = []
     for path in sorted((queue_dir / 'instructions').glob('*/*.json')):
         try:
             data = json.loads(path.read_text())

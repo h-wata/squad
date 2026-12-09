@@ -49,6 +49,7 @@ import re
 import statistics
 import subprocess
 import sys
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'squad'))
 from ledger import parse_scalars  # noqa: E402
@@ -502,7 +503,7 @@ def measure(project: str, task_id: str) -> dict:
         # 0 と見分けのつかない不正確な数値よりも unknown の方が安全なため集計自体を行わない。
         if attribution != 'unavailable':
             notes.append('集計区間が不完全 (開始/終了のいずれかが不明) なため usage 集計をスキップ (unknown)')
-        usage = {'corrupt_lines': 0, 'usage_missing': 0, 'session_ids': set(), 'matched_messages': 0}
+        usage: dict[str, Any] = {'corrupt_lines': 0, 'usage_missing': 0, 'session_ids': set(), 'matched_messages': 0}
         sessions = 0
         totals = dict.fromkeys(('input_tokens', 'output_tokens', 'cache_read_tokens', 'cache_creation_tokens'), 0)
         has_usage = False

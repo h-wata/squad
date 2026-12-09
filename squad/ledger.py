@@ -49,6 +49,7 @@ import random
 import re
 import sqlite3
 import time
+from typing import Any
 from typing import NamedTuple
 import uuid
 
@@ -397,7 +398,7 @@ class ReportLedger:
         except sqlite3.Error:
             return False
 
-    def task_archives(self, projects: Iterable[str]) -> list[dict[str, object]]:
+    def task_archives(self, projects: Iterable[str]) -> list[dict[str, Any]]:
         """担当 project の task YAML 退避で、まだ済んでいないもの (SQUAD-361). DB を読めなければ空."""
         names = list(projects)
         if not names:

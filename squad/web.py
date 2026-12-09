@@ -577,8 +577,17 @@ def pane_data(db_path: Path, target: str) -> dict[str, Any]:
 # ---------- HTTP ----------
 
 
+class Server(ThreadingHTTPServer):
+    token: str
+    db_path: Path
+    allow_write: bool
+    page: str
+
+
 class Handler(BaseHTTPRequestHandler):
     """GET のみ受け付ける (--allow-write なら POST /api/instructions も)。設定は make_server が server 属性に載せる."""
+
+    server: Server
 
     def _send(self, code: int, body: bytes, ctype: str = 'application/json; charset=utf-8') -> None:
         self.send_response(code)
@@ -702,14 +711,14 @@ class Handler(BaseHTTPRequestHandler):
         super().log_message(fmt, *args)
 
 
-def make_server(host: str, port: int, token: str, db_path: Path, allow_write: bool = False) -> ThreadingHTTPServer:
+def make_server(host: str, port: int, token: str, db_path: Path, allow_write: bool = False) -> Server:
     """allow_write=True のときだけ指示の投入 (POST /api/instructions) と入力欄を有効にする (#85).
 
     指示は db_path と同じディレクトリ (queue/) の instructions/ に書く。
     """
     if not token:
         raise ValueError('token is required')
-    srv = ThreadingHTTPServer((host, port), Handler)
+    srv = Server((host, port), Handler)
     srv.token = token
     srv.db_path = db_path
     srv.allow_write = allow_write

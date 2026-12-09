@@ -228,8 +228,8 @@ def get(trace_id: str, context: int = 0) -> list[str]:
     lo, hi = center - context, center + context
     out = []
     for e in entries(src):
-        n, _, b = e.trace_id.rpartition(':')[2].partition('.')
-        n = int(n)
+        num, _, b = e.trace_id.rpartition(':')[2].partition('.')
+        n = int(num)
         if lo <= n <= hi and not (n == center and blk and b != blk):
             err = ' ERROR' if e.is_error else ''
             out.append(f'--- {e.trace_id} {e.timestamp[:19]} {e.tool}{err}\n{e.text[:DETAIL_LIMIT]}')

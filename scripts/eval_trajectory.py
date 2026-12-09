@@ -175,8 +175,7 @@ def final_verdict(queue_dir: Path, project: str, task_id: str, worker: str) -> t
         found.append((mtime, int(attempt), result))
     if not found:
         return None, None
-    _, attempt, result = max(found)
-    return attempt, result
+    return max(found)[1:]
 
 
 def evaluate(queue_dir: Path, project: str, task_id: str) -> dict | None:
