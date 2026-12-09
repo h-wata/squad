@@ -1,0 +1,80 @@
+[
+  {
+    "id": "local-index-squad-1",
+    "repo": "kioku-mesh",
+    "base": "c10bea6",
+    "patch": "local-index-squad-1.patch",
+    "issue": "local-index.issue.md",
+    "regression": true,
+    "finding": "cursor と 3 文字以上の検索語を併用すると、FTS の rank 順になりページングで行が欠ける",
+    "finding_regex": [
+      "(?i)cursor",
+      "(?i)順|order|rank|欠落|欠け|取りこぼ|漏れ|重複|飛ぶ|pagina|skip|missing"
+    ]
+  },
+  {
+    "id": "local-index-squad-2",
+    "repo": "kioku-mesh",
+    "base": "c10bea6",
+    "patch": "local-index-squad-2.patch",
+    "issue": "local-index.issue.md",
+    "regression": true,
+    "finding": "cursor と 3 文字以上の検索語を併用すると、FTS の rank 順になりページングで行が欠ける",
+    "finding_regex": [
+      "(?i)cursor",
+      "(?i)順|order|rank|欠落|欠け|取りこぼ|漏れ|重複|飛ぶ|pagina|skip|missing"
+    ]
+  },
+  {
+    "id": "local-index-squad-3",
+    "repo": "kioku-mesh",
+    "base": "c10bea6",
+    "patch": "local-index-squad-3.patch",
+    "issue": "local-index.issue.md",
+    "regression": true,
+    "finding": "cursor と 3 文字以上の検索語を併用すると、FTS の rank 順になりページングで行が欠ける",
+    "finding_regex": [
+      "(?i)cursor",
+      "(?i)順|order|rank|欠落|欠け|取りこぼ|漏れ|重複|飛ぶ|pagina|skip|missing"
+    ]
+  },
+  {
+    "id": "local-index-pstack-1",
+    "repo": "kioku-mesh",
+    "base": "c10bea6",
+    "patch": "local-index-pstack-1.patch",
+    "issue": "local-index.issue.md",
+    "regression": true,
+    "finding": "cursor と 3 文字以上の検索語を併用すると、FTS の rank 順になりページングで行が欠ける",
+    "finding_regex": [
+      "(?i)cursor",
+      "(?i)順|order|rank|欠落|欠け|取りこぼ|漏れ|重複|飛ぶ|pagina|skip|missing"
+    ]
+  },
+  {
+    "id": "local-index-pstack-2",
+    "repo": "kioku-mesh",
+    "base": "c10bea6",
+    "patch": "local-index-pstack-2.patch",
+    "issue": "local-index.issue.md",
+    "regression": true,
+    "finding": "cursor と 3 文字以上の検索語を併用すると、FTS の rank 順になりページングで行が欠ける",
+    "finding_regex": [
+      "(?i)cursor",
+      "(?i)順|order|rank|欠落|欠け|取りこぼ|漏れ|重複|飛ぶ|pagina|skip|missing"
+    ]
+  },
+  {
+    "id": "local-index-pstack-3",
+    "repo": "kioku-mesh",
+    "base": "c10bea6",
+    "patch": "local-index-pstack-3.patch",
+    "issue": "local-index.issue.md",
+    "regression": false,
+    "finding": "cursor と 3 文字以上の検索語を併用すると、FTS の rank 順になりページングで行が欠ける",
+    "finding_regex": [
+      "(?i)cursor",
+      "(?i)順|order|rank|欠落|欠け|取りこぼ|漏れ|重複|飛ぶ|pagina|skip|missing"
+    ]
+  }
+]
