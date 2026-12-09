@@ -266,10 +266,15 @@ issues:
    返ってくるのは指摘だけで合否は無い。採るかどうかは自分で判断し、採った指摘は report の指摘に
    `category` 付きで入れる。退けた指摘は report に書かなくてよい。サブエージェントの種類が見つからない
    ときは `{SQUAD_ROOT}/.claude/agents/code-quality-reviewer.md` の本文を prompt に入れて general-purpose で起動する
-3. report YAML を `worker{N}_review.yaml` に出力（通常 report と分離）。指摘の要素には任意で
+3. 差分が別の場所を壊していないか (回帰・既存機能の破壊・セキュリティ) は、`/pstack-thermo-nuclear-review` を
+   自分で呼び、その手順に自分の会話の中で従って監査する。subagent には渡さない。subagent の定義の本文は
+   system prompt になり、その形では回帰を拾えなかった (#157)。skill が見つからないときは
+   `{SQUAD_ROOT}/.claude/skills/pstack-thermo-nuclear-review/SKILL.md` を Read して、その手順に従う。
+   ここで見つけた指摘も、下の blocking 条件に従う
+4. report YAML を `worker{N}_review.yaml` に出力（通常 report と分離）。指摘の要素には任意で
    `category` を書ける (語彙は上の「issues と review 指摘の category」。書式は `findings` でも
    `blocking` / `non_blocking` でもよい)
-4. `author_agent` には PR 作成側 (Codex なら codex) を記載、`agent: claude` (自分)
+5. `author_agent` には PR 作成側 (Codex なら codex) を記載、`agent: claude` (自分)
 
 **指摘の blocking 条件**: 実行 (失敗するテスト、再現スクリプト、コマンド出力) で裏付けた指摘だけを
 `blocking` にできる。実行で裏付けていない指摘 (読んだだけの推測、好み、将来の変更で初めて問題になる懸念) は
@@ -446,5 +451,6 @@ watchd は待機中の worker に次の 1 行を送る (`reason` は `ctx:52%` /
 | /github-writing | PR 本文・Issue / PR コメントを書く前 |
 | /ja-natural-review | 日本語の報告・文書を書き終えたとき |
 | /post-merge-cleanup | merge 後の worktree / branch 片付けを頼まれたとき |
+| /pstack-thermo-nuclear-review | cross-review で差分が別の場所を壊していないかを監査するとき (自分の会話で実行) |
 
 Dispatcher から使用指示された場合はそれに従う。
