@@ -139,3 +139,21 @@ python3 scripts/eval_review.py --instructions .claude/agents/code-quality-review
 - 1 通りあたり 10 本でも、3/10 と 0/10 は偶然を否定できない。差の読み方は上の「差の判定ルール」に従う。
 - レビュアーは、手元の Claude Code の設定 (`~/.claude` の CLAUDE.md や plugin) を読み込む。比べる 2 通りは
   同じ設定で流す。
+
+## watchd のテストがバグを捕まえるかを測る (mutation テスト)
+
+`squad/watchd.py` をわざと少しずつ壊した版 (変異) を作り、watchd のテストが落ちるかを mutmut で見る (#161)。
+重いので CI には入れず、watchd のテストを大きく変えたときに手で流す。
+
+```bash
+PYTHONPATH= uv run --with mutmut --with pyyaml --with pytest mutmut run --max-children 2
+PYTHONPATH= uv run --with mutmut --with pyyaml --with pytest mutmut results   # 生き残った変異の一覧
+PYTHONPATH= uv run --with mutmut --with pyyaml --with pytest mutmut show <変異の名前>
+```
+
+- 設定は `pyproject.toml` の `[tool.mutmut]`。作業用のコピーは `mutants/` に作られる (git 管理外)。
+- `PYTHONPATH=` で空にするのは、ROS などの `PYTHONPATH` が pytest の plugin を読み込み、テストの収集が壊れるため。
+- テストは `import watchd` で読み込むが、mutmut は変異を `squad.watchd` という名前で記録する。そのため
+  `tests/conftest.py` が、mutmut の下でだけ名前を揃えている。
+- 2 並列で全体を流すと約 35 分かかる。関数を絞るときは `mutmut run "squad.watchd.xǁWatcherǁcheck_workers*"` のように名前を渡す。
+- テストを変えた後に古い結果が使われるときは、`mutants/mutmut-stats.json` を消してから流し直す。
