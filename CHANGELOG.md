@@ -4,6 +4,8 @@
 
 ### Added
 
+- `scripts/forgotten_threads.py`: 人間が 2 日以上触っていない Claude Code の会話 (squad の Dispatcher と単体の両方) から、
+  途中で止まっていそうなものを最大 3 件出すお試しスクリプト。squad のコードには依存しない。
 - `.claude/skills/pstack-thermo-nuclear-review/`: pstack-claude の thermo-nuclear-review (MIT、commit
   c2463a4db9f83c3f19660ad0c946f5a73ec50fbc) を原文のまま同梱し、cross-review の手順でレビュアー自身が呼ぶ
   段を足した (#157)。回帰を含む差分 10 本で、今の手順 (code-quality-reviewer の subagent) は 0 本、

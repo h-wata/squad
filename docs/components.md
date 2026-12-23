@@ -9,6 +9,7 @@ README から移した、ファイルごとの役割の詳細表、`squad` CLI�
 | `scripts/notify-worker.sh` | Dispatcher → Worker への通知を timing 込みでラップ（`/clear` `/model` `/new` 後の待ち時間を吸収） |
 | `scripts/ci-watch.sh` | `gh` の JSON だけで対象 PR の CI 失敗・ハングを検知し、失敗時のみ `scripts/pi-log-triage.sh` にログ一次切り分けを依頼して `queue/_inbox.md` に追記する（検知自体に LLM は使わない） |
 | `scripts/pi-log-triage.sh` | ログ 1 本を pi (local vLLM) に読ませ、根拠付きの一次切り分け YAML を返す薄いラッパー |
+| `scripts/forgotten_threads.py` | お試し。放置された Claude Code の会話を最大 3 件出す（判定のため会話の抜粋を `claude -p` に渡す） |
 | `scripts/hooks/on-event.sh` | Claude Code hook。Stop/Notification 等のイベントを `squad/state/<worker>.json` に即時反映 |
 | `bin/squad` | `squad` コマンドの入口。start / stop / status / attach / log / root は自分で処理し、ls / assign / dashboard / ledger / notify / graph / trace / web は `squad/squad.py` に渡す。`squad status` はセッションと watcher の状態、worker の状態は `squad ls` |
 | `squad/squad.py` | worker 状態確認・タスク割当・dashboard 生成用の軽量 CLI (stdlib only) |
