@@ -49,13 +49,10 @@ squad ls                     # 全 worker の状態一覧 (busy/idle/permission_
 squad assign w1 <task.yaml>  # task YAML を読み notify-worker.sh 経由で通知
 squad dashboard              # worker 状態表を Markdown で出力
 scripts/ci-watch.sh <PR番号>  # PR の CI 失敗・ハングを検知
-SQUAD_WEB_TOKEN=<token> squad web   # Web ダッシュボード
 ```
 
 - 常駐の監視 (report 検知、停止検知、自動承認) は `watch.sh` が担当し、`squad` は単発操作に専念する。
-- `squad web` はセッション別の稼働状況、Projects の表、ゴール単位の Graph を見る。既定は読み取り専用で、
-  `--allow-write` を付けると Dispatcher に指示を出せる。詳細は [docs/components.md](docs/components.md)。
-- ファイルごとの役割一覧も [docs/components.md](docs/components.md)。
+- ファイルごとの役割一覧は [docs/components.md](docs/components.md)。
 
 ## タスク YAML の最小形
 
@@ -84,7 +81,7 @@ verify:                  # コード変更タスクは必須
 | ファイル | 内容 |
 |---|---|
 | [docs/setup.md](docs/setup.md) | 前提ツール、初回セットアップ、起動・終了、tmux 構成、`SQUAD_SESSION`、Dispatcher モデル |
-| [docs/components.md](docs/components.md) | ファイルごとの役割、`squad` CLI、`squad graph`、`squad web` |
+| [docs/components.md](docs/components.md) | ファイルごとの役割、`squad` CLI、`squad graph` |
 | [docs/ledger.md](docs/ledger.md) | report 配達 ledger (sqlite3) の仕組みと旧形式からの移行 |
 | [docs/ci-watch.md](docs/ci-watch.md) | CI 監視 `scripts/ci-watch.sh` の判定、`CI_WATCH_STALL_SECONDS`、既知の制約 |
 | [docs/new-project.md](docs/new-project.md) | 新規 project の立ち上げ手順 |

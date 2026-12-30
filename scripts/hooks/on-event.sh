@@ -109,41 +109,23 @@ elif event == 'Notification':
 session = os.environ.get('SQUAD_SESSION', '')
 transcript = hook.get('transcript_path') or ''
 tokens = ctx.transcript_context_tokens(transcript) if transcript else None  # ロックの外で読む
-WEB_PREFIX = '[squad-web 指示]'
 
 
-def _sent_origins(prompt, sent):
-    """watchd_sent のうち crc32 が prompt と一致し、human_origin が bool の記録の human_origin 一覧."""
+def sent_by_watchd(prompt, sent):
+    """watchd_sent に prompt と crc32 が一致する記録があるか."""
     if not isinstance(sent, list):
-        return []
+        return False
     crc = ctx.prompt_crc32(prompt)
-    out = []
     for rec in sent:
-        if not isinstance(rec, dict):
-            continue
-        c, origin = rec.get('crc32'), rec.get('human_origin')
-        if isinstance(c, bool) or not isinstance(c, int) or c != crc or not isinstance(origin, bool):
-            continue
-        out.append(origin)
-    return out
+        c = rec.get('crc32') if isinstance(rec, dict) else None
+        if isinstance(c, int) and not isinstance(c, bool) and c == crc:
+            return True
+    return False
 
 
 def is_human_prompt(prompt, sent):
-    """ADR 0011 の 4. の順序で判定し、最初に当てはまったもので決める."""
-    if not isinstance(prompt, str):
-        return True  # 4. 入力が読めない: 照合できないので人間の入力 (区切らない側)
-    # 1. [squad-web 指示] で始まる: watchd_sent にあっても人間の入力
-    if prompt.startswith(WEB_PREFIX):
-        return True
-    origins = _sent_origins(prompt, sent)
-    # 2. crc32 が watchd_sent にあり human_origin が true: 人間の入力
-    if True in origins:
-        return True
-    # 3. crc32 が watchd_sent にあり human_origin が false: watchd の送信
-    if False in origins:
-        return False
-    # 4. それ以外 (crc32 が無い、watchd_sent や human_origin が無い・壊れている): 人間の入力
-    return True
+    """watchd の送信と照合できたものだけ機械の入力。照合できなければ人間の入力 (区切らない側, ADR 0011 の 4.)."""
+    return not (isinstance(prompt, str) and sent_by_watchd(prompt, sent))
 
 
 def merge(data):

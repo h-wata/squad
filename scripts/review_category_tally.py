@@ -25,7 +25,7 @@ category ごとに task 数 / blocking / non_blocking / 確認項目 / 初出 / 
 `--inbox` を付けると、同じ category (uncategorized 以外) の失敗が別々の task_id で 2 つ以上になったものを
 `queue/_inbox.md` にチェック化の候補として 1 行ずつ足す。行には `category:<name>` の印を入れ、同じ印の行が既にあれば
 (`- [x]` で閉じた行も) 足さない。
-`squad graph sync` も同じ集計を `queue/.graph.db` の `review_categories` 表に書く (web dashboard の読み元)。
+`squad graph sync` も同じ集計を `queue/.graph.db` の `review_categories` 表に書く。
 """
 
 from __future__ import annotations
@@ -218,7 +218,7 @@ def collect(queue_dir: Path) -> list[dict[str, Any]]:
 
 
 def sort_key(row: dict[str, Any]) -> tuple[bool, int, int, str]:
-    """Task 数の多い順、同じなら失敗件数の多い順。uncategorized は最後 (squad/web.py も同じ規則で並べる)."""
+    """Task 数の多い順、同じなら失敗件数の多い順。uncategorized は最後."""
     return (
         row['category'] == UNCATEGORIZED,
         -row['task_count'],

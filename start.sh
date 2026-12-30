@@ -588,7 +588,7 @@ fi
 # エージェントごとに window を作る (#95)。名前は prefix + w の一覧に出る。
 #   dispatcher / w1 / w2 / w3 / w4 (Codex, 無効時は作らない) / term / aux
 # 以前は 1 window を 7 pane に分けていたが、端末によっては pane が 56 桁 × 26 行しかなく
-# 出力の折り返しで読めなかった。全員を一度に見るのは squad web の稼働状況タブが担う。
+# 出力の折り返しで読めなかった。全員の状態を一度に見るのは squad ls が担う。
 # 宛先は "<session>:w1" のように window 名で指す (window の番号は base-index で変わるため使わない)。
 tmux new-session -d -s "$SESSION_NAME" -n dispatcher -x 220 -y 60
 WINDOWS="w1 w2 w3"

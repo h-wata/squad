@@ -19,15 +19,11 @@ DB を消しても `squad graph sync` で同じ内容に戻る。report 配達 l
 intent の state (#57): running (tasks/ 直下にあり、それより新しい結果が無い) / blocked (最新 report の
 status が completed 以外) / done / verified (done のうち verify_status が pass で、最新の cross-review が
 approve) / closed (完了 (報告なし): archive にしか無く結果も無い。Dispatcher が閉じたが結果が残っていない, #78)。
-`squad graph status` と `squad web` (#76) は
-どちらもこの DB の値を読むので、2 つの画面の判定は一致する。
+`squad graph status` はこの DB の値をそのまま出す。
 
-DB には他に projects (project ごとの担当 session・最新の結果・最終更新) と meta (synced_at と、
-squad/config.json の worker 定義 workers) を持つ。squad web は DB と tmux だけを読むため。
-instructions は squad web から Dispatcher へ出した指示 (queue/instructions/<session>/*.json, #85)。
-ノードにはせず別の表にする (goal / intent とはつながらない。活動タブに時系列で並べるだけ)。
-review_categories は review 指摘の category ごとの集計 (scripts/review_category_tally.py, #136)。web の
-「review 指摘」タブの読み元。列は task 数 (失敗を出した distinct task_id) / blocking / non_blocking / 確認項目
+DB には他に projects (project ごとの担当 session・最新の結果・最終更新) と meta (synced_at) を持つ。
+review_categories は review 指摘の category ごとの集計 (scripts/review_category_tally.py, #136)。
+列は task 数 (失敗を出した distinct task_id) / blocking / non_blocking / 確認項目
 (schema 5, SQUAD-406。schema 4 は件数 1 列)。sync に inbox_path を渡したときは、別々の task で 2 回失敗した
 category を inbox に候補として足す (YAML ではなく inbox の Markdown にだけ書く。同じ印の行があれば足さない)。
 
@@ -54,8 +50,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'scripts'))
 import review_category_tally  # noqa: E402
 
 # 派生索引なので migration は持たない。schema を変えたら番号を上げ、古い DB は作り直す
-# 古い DB の移行は connect() が表を作り直し、次の sync が YAML から全行を入れ直すことで済む (5: review_categories の列)
-SCHEMA_VERSION = 5
+# 古い DB の移行は connect() が表を作り直し、次の sync が YAML から全行を入れ直すことで済む
+# (6: instructions を廃止)
+SCHEMA_VERSION = 6
 SCHEMA = (
     'CREATE TABLE nodes ('
     'node_id TEXT PRIMARY KEY, '
@@ -78,15 +75,6 @@ SCHEMA = (
     'latest_result TEXT NOT NULL, '
     'updated_at TEXT NOT NULL)',
     'CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
-    'CREATE TABLE instructions ('
-    'session TEXT NOT NULL, '
-    'id TEXT NOT NULL, '
-    'project TEXT NOT NULL, '
-    'body TEXT NOT NULL, '
-    'created_at TEXT NOT NULL, '
-    'delivered_at TEXT NOT NULL, '
-    'failed_at TEXT NOT NULL, '
-    'PRIMARY KEY (session, id))',
     'CREATE TABLE review_categories ('
     'category TEXT PRIMARY KEY, '
     'task_count INTEGER NOT NULL, '
@@ -99,7 +87,7 @@ SCHEMA = (
     'tasks_json TEXT NOT NULL, '
     'approx INTEGER NOT NULL)',
 )
-TABLES = ('edges', 'nodes', 'projects', 'meta', 'instructions', 'review_categories')
+TABLES = ('edges', 'nodes', 'projects', 'meta', 'review_categories')
 # 同じ task に複数の結果があるときの優先順: worker の report > cross-review の verdict > verifier の verdict
 _RANK_REPORT, _RANK_REVIEW, _RANK_VERIFIER = 2, 1, 0
 # libyaml があれば C 実装を使う (pure Python の SafeLoader だと実 queue 約 700 件で 18 秒かかった)
@@ -107,9 +95,6 @@ _LOADER = getattr(yaml, 'CSafeLoader', yaml.SafeLoader)
 _ISSUE_RE = re.compile(r'^#?(\d+)$')
 _ISSUE_URL_RE = re.compile(r'github\.com/([\w.-]+/[\w.-]+)/(?:issues|pull)/(\d+)')
 _UUID_RE = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', re.IGNORECASE)
-
-
-CONFIG_PATH = Path(__file__).resolve().parent / 'config.json'  # squad ls と同じ worker 定義
 
 
 def default_db_path(queue_dir: Path) -> Path:
@@ -537,32 +522,6 @@ def _group_goals(
     return out
 
 
-def collect_instructions(queue_dir: Path) -> list[tuple[str, ...]]:
-    """queue/instructions/<session>/*.json (squad web が書き watchd が delivered_at を足す, #85) を読む.
-
-    session はファイルの中身でなくディレクトリ名を正とする。読めない・形が違うものは索引しない。
-    """
-    out: list[tuple[str, ...]] = []
-    for path in sorted((queue_dir / 'instructions').glob('*/*.json')):
-        try:
-            data = json.loads(path.read_text())
-        except (OSError, ValueError):
-            continue
-        if isinstance(data, dict) and _s(data.get('body')).strip():
-            out.append(
-                (
-                    path.parent.name,
-                    path.stem,
-                    _s(data.get('project')),
-                    _s(data.get('body'))[:4000],
-                    _s(data.get('created_at')),
-                    _s(data.get('delivered_at')),
-                    _s(data.get('failed_at')),
-                )
-            )
-    return out
-
-
 def connect(db_path: Path) -> sqlite3.Connection:
     """DB を開く。schema が古ければ作り直す (派生索引なので消してよい)."""
     conn = sqlite3.connect(db_path, timeout=30)
@@ -570,7 +529,7 @@ def connect(db_path: Path) -> sqlite3.Connection:
         # 複数の watcher が同時に初期化しうるので、書き込みロックを取ってから version を読み直す
         conn.execute('BEGIN IMMEDIATE')
         if conn.execute('PRAGMA user_version').fetchone()[0] != SCHEMA_VERSION:
-            for table in TABLES:
+            for table in (*TABLES, 'instructions'):  # instructions は schema 5 まであった表
                 conn.execute(f'DROP TABLE IF EXISTS {table}')
             for stmt in SCHEMA:
                 conn.execute(stmt)
@@ -582,7 +541,6 @@ def connect(db_path: Path) -> sqlite3.Connection:
 def sync(
     queue_dir: Path,
     db_path: Path | None = None,
-    config_path: Path = CONFIG_PATH,
     inbox_path: Path | None = None,
 ) -> tuple[int, int]:
     """YAML から索引を作り直す。(ノード数, エッジ数) を返す. YAML は一切書き換えない.
@@ -590,12 +548,7 @@ def sync(
     inbox_path を渡すと、DB を書いた後で review 指摘の category の候補を inbox に足す (#136)。
     """
     nodes, edges, projects = collect(queue_dir)
-    instructions = collect_instructions(queue_dir)
     categories = review_category_tally.tally(review_category_tally.collect(queue_dir))
-    try:
-        workers = json.loads(config_path.read_text()).get('workers', {})
-    except (OSError, ValueError):
-        workers = {}
     conn = connect(db_path or default_db_path(queue_dir))
     try:
         with conn:
@@ -626,10 +579,8 @@ def sync(
                 'INSERT INTO meta VALUES (?, ?)',
                 [
                     ('synced_at', datetime.now(timezone.utc).isoformat(timespec='seconds')),
-                    ('workers', json.dumps(workers, ensure_ascii=False)),
                 ],
             )
-            conn.executemany('INSERT INTO instructions VALUES (?, ?, ?, ?, ?, ?, ?)', instructions)
             conn.executemany(
                 'INSERT INTO review_categories VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                 [

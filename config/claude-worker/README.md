@@ -64,7 +64,7 @@ worker ごとに分けるのは、Claude Code が `/model` などでこの `sett
 
 worker の `settings.json` の `statusLine` は squad 用の `scripts/statusline.py` を指す (#105)。画面の最下行に
 `w1 | Opus 5.5 | ctx 12% | SQUAD-301` (worker ID・モデル・ctx 使用率・作業中の task_id) を出し、同じ値を
-`squad/state/<worker>.json` に取得元 `statusline` と時刻つきで書く。`squad ls` と `squad web` の model・ctx は
+`squad/state/<worker>.json` に取得元 `statusline` と時刻つきで書く。`squad ls` の model・ctx は
 これを第一の取得元にする。
 
 - ひな形 `settings.base.json` には書かない。start.sh が `<session>/w<n>/settings.json` を書き出すときに、
