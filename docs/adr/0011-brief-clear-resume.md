@@ -163,27 +163,21 @@ hook (`scripts/hooks/on-event.sh`) が transcript の usage を `ctx_sources.tra
 **割り込まない条件** (どれか 1 つでも当てはまれば、そのサイクルは依頼しない):
 
 - `detect_status()` が `idle` でない、または pane の hash が 2 サイクル続けて同じでない
-- このサイクルで既に Dispatcher に送った (`_sent_to_dispatcher`)、または未配達の web 指示がある
+- このサイクルで既に Dispatcher に送った (`_sent_to_dispatcher`)
 - 人間が最後に入力してから 20 分未満 (`WATCH_DISPATCHER_HUMAN_QUIET_MIN`)
 - brief の「1. 人間への確認待ち」に「- なし」以外の行がある
 - transcript の最後の assistant メッセージが `AskUserQuestion` の tool_use で、tool_result がまだ無い
 
 人間の入力は次で見分ける。hook に `UserPromptSubmit` を足し、on-event.sh は window 名 `dispatcher`
 を worker `dispatcher` に解決する (`SQUAD_WORKER_ID` は足さない)。watchd は Dispatcher に送るたびに
-`state/dispatcher.json` の `watchd_sent` (直近 20 件) に `{"crc32": <本文の crc32>, "at": <時刻>,
-"human_origin": <bool>}` を残す。`human_origin` は `deliver_instructions()` が送る web の指示
-(`[squad-web 指示]` で始まる本文) だけ `true`、report 通知など他はすべて `false` にする。
+`state/dispatcher.json` の `watchd_sent` (直近 20 件) に `{"crc32": <本文の crc32>, "at": <時刻>}` を残す。
 
-hook は入力ごとに次の順で判定し、最初に当てはまったもので決める。
+hook は入力の crc32 が `watchd_sent` にあれば watchd の送信とし、`last_human_prompt_at` は書かない。
+それ以外 (crc32 が無い、`watchd_sent` が無い・読めない・壊れている、入力が読めない) は、照合できないので
+人間の入力とし、`last_human_prompt_at` を書く (区切らない側)。
 
-1. 入力が `[squad-web 指示]` で始まる: crc32 が `watchd_sent` にあっても人間の入力とし、
-   `last_human_prompt_at` を書く。
-2. crc32 が `watchd_sent` にあり、その記録の `human_origin` が `true`: 人間の入力とし、
-   `last_human_prompt_at` を書く。
-3. crc32 が `watchd_sent` にあり、その記録の `human_origin` が `false`: watchd の送信とし、
-   `last_human_prompt_at` は書かない。
-4. それ以外 (crc32 が無い、`watchd_sent` や `human_origin` が無い・読めない・壊れている、入力が読めない):
-   照合できないので人間の入力とし、`last_human_prompt_at` を書く (区切らない側)。
+(2026-12-30 改訂: `squad web` を廃止したので、web の指示を人間の入力と見分ける `human_origin` と、
+未配達の web 指示を待つ条件を外した。上の Context にある `deliver_instructions` も今は無い。)
 
 **流れ**は 2. と同じで、文面だけ変える:
 

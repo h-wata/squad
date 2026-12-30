@@ -23,7 +23,7 @@ REPO = Path(__file__).resolve().parent.parent
 FAKE_SQUAD_PY = """import json, os, sys
 print(json.dumps({'argv': sys.argv[1:], 'session': os.environ.get('SQUAD_SESSION')}))
 """
-DELEGATED = ['ls', 'assign', 'dashboard', 'ledger', 'notify', 'graph', 'trace', 'web']
+DELEGATED = ['ls', 'assign', 'dashboard', 'ledger', 'notify', 'graph', 'trace']
 
 
 @pytest.fixture

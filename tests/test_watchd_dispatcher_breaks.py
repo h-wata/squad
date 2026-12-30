@@ -291,22 +291,6 @@ class TestDoNotInterrupt:
         denv.w.check_context_breaks(dispatcher=True)
         assert denv.disp_requests() == []
 
-    def test_undelivered_web_instruction(self, denv: DEnv) -> None:
-        d = denv.queue / 'instructions' / SESSION
-        d.mkdir(parents=True)
-        (d / '20270115-000000-a.json').write_text(json.dumps({'body': 'テストを足して', 'project': 'pj'}))
-        denv.write_disp(pct=52)
-        denv.disp_settle()
-        assert denv.disp_requests() == []
-
-    def test_delivered_web_instruction_does_not_block(self, denv: DEnv) -> None:
-        d = denv.queue / 'instructions' / SESSION
-        d.mkdir(parents=True)
-        (d / '20270115-000000-a.json').write_text(json.dumps({'body': 'x', 'delivered_at': iso(T0)}))
-        denv.write_disp(pct=52)
-        denv.disp_settle()
-        assert len(denv.disp_requests()) == 1
-
     def test_human_input_within_quiet_minutes(self, denv: DEnv) -> None:
         denv.write_disp(pct=52, human_at=T0 - 20 * 60 + 1)
         denv.disp_settle()
@@ -488,24 +472,12 @@ class TestFlow:
 
 
 class TestRecords:
-    def test_notify_records_watchd_sent_as_not_human(self, denv: DEnv) -> None:
+    def test_notify_records_watchd_sent(self, denv: DEnv) -> None:
         msg = 'Worker1 report: x を確認してください。'
         denv.w.notify_dispatcher(msg)
         rec = denv.disp_state()['watchd_sent'][-1]
         assert rec['crc32'] == zlib.crc32(msg.encode('utf-8'))
-        assert rec['human_origin'] is False
         assert isinstance(rec['at'], str)
-
-    def test_web_instruction_is_human_origin(self, denv: DEnv) -> None:
-        d = denv.queue / 'instructions' / SESSION
-        d.mkdir(parents=True)
-        (d / '20270115-000000-a.json').write_text(json.dumps({'body': 'テストを足して', 'project': 'pj'}))
-        denv.disp_screen(IDLE)
-        denv.w.deliver_instructions()
-        sent = denv.disp_sent()
-        assert sent[-1].startswith('[squad-web 指示]')
-        rec = denv.disp_state()['watchd_sent'][-1]
-        assert rec == {**rec, 'crc32': zlib.crc32(sent[-1].encode('utf-8')), 'human_origin': True}
 
     def test_watchd_sent_keeps_last_20(self, denv: DEnv) -> None:
         for i in range(25):

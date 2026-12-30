@@ -65,7 +65,7 @@
 
 `scripts/statusline.py` は `used_percentage` を ctx、`current_usage` の 3 項目の合計をトークン数、
 `context_window_size` を window の大きさとして `squad/state/<worker>.json` に書く。`null` は `null` のまま書き、
-画面と `squad ls` / `squad web` には「不明」と出す。
+画面と `squad ls` には「不明」と出す。
 
 ## Issue #105 の想定との差
 

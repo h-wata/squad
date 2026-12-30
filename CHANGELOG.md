@@ -221,6 +221,10 @@
 
 ### Removed
 
+- `squad web` (Web ダッシュボード) を廃止した。使われなくなったため。あわせて、web からの指示を watchd が
+  Dispatcher へ渡す処理 (`queue/instructions/`) と、graph DB の `instructions` 表・`meta.workers` を消した
+  (schema 6。古い DB は次の sync で作り直す)。状態の確認は `squad ls` / `squad graph status`、review 指摘の
+  集計は `scripts/review_category_tally.py` を使う。`queue/instructions/` に残ったファイルは読まれない。
 - `local-coder` agent と、それへの委譲フロー (`instructions/worker.md` /
   `dispatcher.md` の該当節、routing 表の行) を削除した。worker 自体をローカル
   モデルで動かせることが実測で確認できたため、「Claude worker が局所タスクだけを

@@ -3,7 +3,7 @@
 """on-event.sh が state に残す値 (ADR 0011 の分割案 1).
 
 - Stop ごとに stop_count を 1 足す
-- UserPromptSubmit で、watchd_sent と照合して人間の入力なら last_human_prompt_at を書く (4 段の順序規則)
+- UserPromptSubmit で、watchd_sent と照合して人間の入力なら last_human_prompt_at を書く
 - window 名 dispatcher を worker dispatcher に解決する
 
 hook は本物の bash で実走し、state は tmp_path に置く (本番の squad/state は触らない)。
@@ -28,8 +28,6 @@ REPO = Path(__file__).resolve().parent.parent
 ON_EVENT = REPO / 'scripts' / 'hooks' / 'on-event.sh'
 sys.path.insert(0, str(REPO / 'squad'))
 import ctx  # noqa: E402
-
-WEB = '[squad-web 指示]'
 
 
 def _env(state: Path, worker: str | None = 'dispatcher', **extra: str) -> dict[str, str]:
@@ -84,8 +82,8 @@ def _wrote(st: dict) -> bool:
     return True
 
 
-def _rec(text: str, human: object, **extra: object) -> dict:
-    return {'crc32': _crc(text), 'at': '2026-11-18T00:00:00+00:00', 'human_origin': human, **extra}
+def _rec(text: str) -> dict:
+    return {'crc32': _crc(text), 'at': '2026-11-18T00:00:00+00:00'}
 
 
 # ---------- Stop の回数 ----------
@@ -188,49 +186,23 @@ def test_user_prompt_submit_does_not_touch_last_event(tmp_path: Path) -> None:
     assert _wrote(st)
 
 
-# ---------- human_origin 照合の 4 段 (ADR 0011 の 4.) ----------
+# ---------- 人間の入力と watchd の送信の照合 (ADR 0011 の 4.) ----------
 
 
-def test_step1_web_instruction_is_human_even_if_recorded_as_watchd(tmp_path: Path) -> None:
-    """1 段目: [squad-web 指示] で始まれば、crc32 が human_origin false で記録されていても人間の入力."""
-    text = f'{WEB} テストを足して'
-    st = _submit(tmp_path, text, [_rec(text, False)])
-
-    assert _wrote(st)
-
-
-def test_step2_recorded_human_origin_true_is_human(tmp_path: Path) -> None:
-    """2 段目: crc32 が watchd_sent にあり human_origin true なら人間の入力."""
-    text = 'web から来た本文'
-    st = _submit(tmp_path, text, [_rec(text, True)])
-
-    assert _wrote(st)
-
-
-def test_step2_comes_before_step3_for_same_crc(tmp_path: Path) -> None:
-    """同じ crc32 の記録が true と false の両方にあれば 2 段目が先に当たる."""
-    text = '同じ本文'
-    st = _submit(tmp_path, text, [_rec(text, False), _rec(text, True), _rec(text, False)])
-
-    assert _wrote(st)
-
-
-def test_step3_recorded_human_origin_false_is_watchd(tmp_path: Path) -> None:
-    """3 段目: crc32 が watchd_sent にあり human_origin false なら watchd の送信。書かない."""
+def test_recorded_crc_is_watchd(tmp_path: Path) -> None:
+    """crc32 が watchd_sent にあれば watchd の送信。書かない."""
     text = '[REPORT w1 SQUAD-1] report が届きました'
-    st = _submit(tmp_path, text, [_rec('別の本文', True), _rec(text, False)])
+    st = _submit(tmp_path, text, [_rec('別の本文'), _rec(text)])
 
     assert not _wrote(st)
 
 
-def test_step3_does_not_overwrite_previous_human_prompt_time(tmp_path: Path) -> None:
+def test_does_not_overwrite_previous_human_prompt_time(tmp_path: Path) -> None:
     text = '[REPORT w1 SQUAD-1]'
     state = tmp_path / 'state'
     state.mkdir()
     before = '2026-11-18T00:00:00+00:00'
-    (state / 'dispatcher.json').write_text(
-        json.dumps({'watchd_sent': [_rec(text, False)], 'last_human_prompt_at': before})
-    )
+    (state / 'dispatcher.json').write_text(json.dumps({'watchd_sent': [_rec(text)], 'last_human_prompt_at': before}))
 
     r = _run(_env(state), _prompt(text))
 
@@ -238,9 +210,9 @@ def test_step3_does_not_overwrite_previous_human_prompt_time(tmp_path: Path) -> 
     assert _state(state)['last_human_prompt_at'] == before
 
 
-def test_step4_crc_not_recorded_is_human(tmp_path: Path) -> None:
-    """4 段目: crc32 が watchd_sent に無ければ人間の入力."""
-    st = _submit(tmp_path, '人が打った文', [_rec('watchd が送った文', False)])
+def test_crc_not_recorded_is_human(tmp_path: Path) -> None:
+    """crc32 が watchd_sent に無ければ人間の入力."""
+    st = _submit(tmp_path, '人が打った文', [_rec('watchd が送った文')])
 
     assert _wrote(st)
 
@@ -252,35 +224,29 @@ def test_step4_crc_not_recorded_is_human(tmp_path: Path) -> None:
         {'crc32': 1},
         [],
         ['broken', 3, None],
-        'MISSING_ORIGIN',
-        'STRING_ORIGIN',
         'STRING_CRC',
         'BOOL_CRC',
     ],
 )
-def test_step4_unreadable_watchd_sent_is_human(tmp_path: Path, sent: object) -> None:
-    """4 段目: watchd_sent や human_origin が無い・壊れているときは照合できないので人間の入力 (区切らない側)."""
+def test_unreadable_watchd_sent_is_human(tmp_path: Path, sent: object) -> None:
+    """watchd_sent が無い・壊れているときは照合できないので人間の入力 (区切らない側)."""
     text = 'watchd が送った文'
-    if sent == 'MISSING_ORIGIN':
-        sent = [{'crc32': _crc(text), 'at': 'x'}]
-    elif sent == 'STRING_ORIGIN':
-        sent = [_rec(text, 'false')]
-    elif sent == 'STRING_CRC':
-        sent = [{**_rec(text, False), 'crc32': str(_crc(text))}]
+    if sent == 'STRING_CRC':
+        sent = [{**_rec(text), 'crc32': str(_crc(text))}]
     elif sent == 'BOOL_CRC':
-        sent = [{**_rec(text, False), 'crc32': True}]
+        sent = [{**_rec(text), 'crc32': True}]
     st = _submit(tmp_path, text, sent)
 
     assert _wrote(st)
 
 
-def test_step4_missing_watchd_sent_is_human(tmp_path: Path) -> None:
+def test_missing_watchd_sent_is_human(tmp_path: Path) -> None:
     st = _submit(tmp_path, 'hello', has_sent=False)
 
     assert _wrote(st)
 
 
-def test_step4_missing_state_file_is_human(tmp_path: Path) -> None:
+def test_missing_state_file_is_human(tmp_path: Path) -> None:
     state = tmp_path / 'state'
 
     r = _run(_env(state), _prompt('hello'))
@@ -289,7 +255,7 @@ def test_step4_missing_state_file_is_human(tmp_path: Path) -> None:
     assert _wrote(_state(state))
 
 
-def test_step4_broken_state_file_is_human(tmp_path: Path) -> None:
+def test_broken_state_file_is_human(tmp_path: Path) -> None:
     state = tmp_path / 'state'
     state.mkdir()
     (state / 'dispatcher.json').write_text('{not json')
@@ -301,13 +267,13 @@ def test_step4_broken_state_file_is_human(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize('prompt', [None, 123, ['a']])
-def test_step4_unreadable_prompt_is_human(tmp_path: Path, prompt: object) -> None:
-    st = _submit(tmp_path, prompt, [_rec('x', False)])
+def test_unreadable_prompt_is_human(tmp_path: Path, prompt: object) -> None:
+    st = _submit(tmp_path, prompt, [_rec('x')])
 
     assert _wrote(st)
 
 
-def test_step4_missing_prompt_field_is_human(tmp_path: Path) -> None:
+def test_missing_prompt_field_is_human(tmp_path: Path) -> None:
     state = tmp_path / 'state'
 
     r = _run(_env(state), {'hook_event_name': 'UserPromptSubmit'})
@@ -500,7 +466,7 @@ def test_parallel_stop_hooks_keep_every_increment(tmp_path: Path) -> None:
 def test_prompt_crc32_is_utf8_bytes_without_normalizing() -> None:
     """Hook と watchd_sent を書く側がそろえる計算法。UTF-8 のバイト列をそのまま zlib.crc32 にかける."""
     assert ctx.prompt_crc32('hello') == 907060870
-    text = f'{WEB} テストを足して\n'
+    text = 'テストを足して\n'
     assert ctx.prompt_crc32(text) == zlib.crc32(text.encode('utf-8'))
     assert ctx.prompt_crc32(' a ') != ctx.prompt_crc32('a')  # 前後の空白を落とさない
     assert ctx.prompt_crc32('a\n') != ctx.prompt_crc32('a')

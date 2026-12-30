@@ -59,9 +59,9 @@ tmux session: ros-agents   (エージェントごとに 1 window。prefix + w �
 - `start.sh` は window 名が自動で変わらないよう `automatic-rename` / `allow-rename` を切る。
 - `term` は既定で汎用ターミナル。`SQUAD_ENABLE_OPENCODE=1` で Opencode (Flash-Next、既定モデル
   `local/qwen38-flash-next`) として起動する。
-- 全員の様子を一度に見るときは `squad web` の稼働状況タブを使う ([components.md](components.md))。
+- 全員の様子を一度に見るときは `squad ls` を使う ([components.md](components.md))。
 - 以前は 1 つの window を 7 pane に分けていた (#95 で変更)。その構成で起動したままのセッションも、
-  `notify-worker.sh` / watcher / hook / `squad ls` / `squad web` / `stop.sh` は従来の pane (`0.1` 等) で
+  `notify-worker.sh` / watcher / hook / `squad ls` / `stop.sh` は従来の pane (`0.1` 等) で
   扱う後方互換がある。新しい構成にするには `./stop.sh <session>` → `./start.sh -s <session> ...` で
   作り直す。
 
